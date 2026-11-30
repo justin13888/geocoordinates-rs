@@ -51,6 +51,7 @@ fn a_track_is_built_sorted_and_reports_what_it_dropped() {
     assert_eq!(track.fixes()[0].timestamp, Some(at(1_000)));
     let empty = Track::new(vec![]).unwrap();
     assert!(empty.is_empty() && empty.crs().is_none());
+    assert_eq!(empty.dropped_untimed(), 0);
 }
 
 #[test]

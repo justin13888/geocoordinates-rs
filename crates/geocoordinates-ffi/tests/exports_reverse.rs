@@ -32,6 +32,9 @@ fn loads_from_bytes_or_a_path() {
     let g = fixture();
     assert_eq!(g.len(), 4);
     assert!(!g.is_empty());
+    let empty = geocoordinates_gazetteer::Dataset::new("2026-11-03", "none");
+    let empty = Gazetteer::from_bytes(geocoordinates_gazetteer::encode(&empty)).unwrap();
+    assert_eq!((empty.len(), empty.is_empty()), (0, true));
     assert_eq!(g.source_date(), "2026-11-03");
     assert!(g.attribution().contains("GeoNames"));
     assert_eq!(g.languages(), ["fr", "ja"]);
