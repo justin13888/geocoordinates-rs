@@ -24,8 +24,7 @@ An item is stabilized when **all five** hold:
 3. **Executable docs.** It has a doc comment *with a compiling doctest*.
 4. **FFI parity.** It has one canonical FFI form, with semantics preserved
    across the boundary.
-5. **Edges tested.** Antimeridian, pole, and round-trip behavior are tested, not
-   assumed.
+5. **Edges tested.** Antimeridian, pole, and round-trip behavior are tested, not assumed.
 
 At 0.15.0 every subsystem in the README's surface table meets all five, on this
 evidence:
