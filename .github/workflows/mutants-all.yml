@@ -1,10 +1,16 @@
 name: Full-tree mutation tests
 
 # CI's `mutants` job only mutates the lines a pull request changes, so code nobody
-# touches is never mutation-tested. This workflow runs the full-tree task weekly
-# (and on demand) and reports what survived. It gates nothing: it never runs on
-# pull requests, and surviving or timed-out mutants are reported in the run
-# summary and artifact rather than failing the run.
+# touches is never mutation-tested there. This workflow mutates the whole
+# workspace weekly (and on demand), split into round-robin shards that run in
+# parallel, then gates the merged result on `mutants-baseline.txt`: it fails when
+# a mutant is missed or times out but is not on the list, when a listed mutant is
+# now caught (delete its entry), and when any shard did not finish.
+#
+# Sizing: the shard count is set so each shard finishes within half its step
+# limit, with room for the tree to grow. A complete run at 16 shards (see
+# STABILIZATION.md) took at most the time recorded there; raise SHARDS (and the
+# matrix below with it) when the slowest shard nears half of `timeout-minutes`.
 
 on:
   schedule:
@@ -14,19 +20,24 @@ on:
 permissions:
   contents: read
 
-# A full run can take hours; never let a manual dispatch overlap a scheduled one.
+# A full run takes a while; never let a manual dispatch overlap a scheduled one.
 concurrency:
-  group: ${{ github.workflow }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
+  SHARDS: 16 # keep in step with the matrix below
 
 jobs:
-  mutants-all:
-    name: Full-tree mutation tests
+  shard:
+    name: Shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 360 # GitHub-hosted runner ceiling
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false # one shard's failure must not hide the others' findings
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     env:
       RUSTFLAGS: "" # as in CI's `mutants` job: warn-only mutants must still build
         # to be evaluated, else they count as unviable not missed.
@@ -38,17 +49,14 @@ jobs:
         with:
           version: 2026.9.13 # keep in step with ci.yml's pin
       # cargo-mutants exits 2 when mutants survive and 3 when some time out: those
-      # are the findings this workflow reports, so they do not fail the step. Any
-      # other non-zero status (usage error, failing baseline build/tests, internal
-      # error) means the run itself is broken, and fails it.
-      # The step bound sits below the job's 360-minute ceiling so an overlong run
-      # stops here first, leaving time for the summary and upload steps to report
-      # the partial mutants.out.
-      - name: Mutation-test the full tree
-        timeout-minutes: 330
+      # are findings, which the `gate` job judges against the baseline, so they do
+      # not fail the shard. Any other non-zero status (usage error, failing
+      # baseline build/tests, internal error) means the run itself is broken.
+      - name: Mutation-test shard ${{ matrix.shard }} of ${{ env.SHARDS }}
+        timeout-minutes: 100
         run: |
           set +e
-          mise run mutants-all
+          mise run mutants-all "${{ matrix.shard }}/$SHARDS"
           status=$?
           set -e
           echo "cargo-mutants exit status: $status"
@@ -56,40 +64,42 @@ jobs:
             0|2|3) exit 0 ;;
             *) exit "$status" ;;
           esac
-      - name: Summarize results
-        if: always()
-        run: |
-          count() { if [ -f "mutants.out/$1.txt" ]; then wc -l < "mutants.out/$1.txt" | tr -d ' '; else echo 0; fi; }
-          {
-            echo "## Full-tree mutation tests"
-            echo
-            echo "| Outcome | Mutants |"
-            echo "| --- | --- |"
-            echo "| Caught | $(count caught) |"
-            echo "| Missed | $(count missed) |"
-            echo "| Timeout | $(count timeout) |"
-            echo "| Unviable | $(count unviable) |"
-            if [ -s mutants.out/missed.txt ]; then
-              echo
-              echo "### Missed mutants"
-              echo
-              echo '```'
-              cat mutants.out/missed.txt
-              echo '```'
-            fi
-            if [ -s mutants.out/timeout.txt ]; then
-              echo
-              echo "### Timed-out mutants"
-              echo
-              echo '```'
-              cat mutants.out/timeout.txt
-              echo '```'
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload mutants.out
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mutants-out
+          name: mutants-out-${{ matrix.shard }}
           path: mutants.out
           if-no-files-found: ignore
+
+  gate:
+    name: Mutation baseline
+    runs-on: ubuntu-latest
+    needs: shard
+    if: always()
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+        with:
+          version: 2026.9.13
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mutants-out-*
+          path: shards
+      - name: Summarize results
+        run: |
+          total() { cat shards/*/"$1.txt" 2>/dev/null | grep -c . || true; }
+          {
+            echo "## Full-tree mutation tests ($SHARDS shards)"
+            echo
+            echo "| Outcome | Mutants |"
+            echo "| --- | --- |"
+            for outcome in caught missed timeout unviable; do
+              echo "| $outcome | $(total "$outcome") |"
+            done
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Fails on a shard that did not finish (no outcomes.json), a survivor not on
+      # mutants-baseline.txt, or a baseline entry that no longer survives.
+      - name: Compare survivors with mutants-baseline.txt
+        run: mise run mutants-baseline-check --summary "$GITHUB_STEP_SUMMARY" "$SHARDS" shards
