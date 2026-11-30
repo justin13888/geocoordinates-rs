@@ -31,8 +31,8 @@ class MutantsBaselineTest(unittest.TestCase):
     def shard(self, name, missed=(), timeout=(), finished=True):
         out = self.root / name
         out.mkdir(parents=True)
-        if finished:
-            (out / "outcomes.json").write_text("{}")
+        end = '"2026-11-30T09:00:00Z"' if finished else "null"
+        (out / "outcomes.json").write_text(f'{{"end_time": {end}}}')
         if missed:
             (out / "missed.txt").write_text("\n".join(missed) + "\n")
         if timeout:

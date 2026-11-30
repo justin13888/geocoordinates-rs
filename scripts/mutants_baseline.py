@@ -12,11 +12,12 @@ Subcommands:
 
 - `compare --shards N BASELINE ROOT` merges the lists of the N shards'
   `mutants.out` directories under ROOT (one subdirectory each, as the weekly
-  workflow downloads them; fewer, or one without `outcomes.json`, means a shard
-  did not finish and fails the gate) and fails when a mutant is missed or timed out but not on the
-  baseline (a new gap), or is on the baseline but no longer missed or timed out
-  (a stale entry: delete it, so the list keeps naming only real gaps). With
-  `--summary FILE` it appends a Markdown report to FILE.
+  workflow downloads them; fewer, or one whose `outcomes.json` has no
+  `end_time`, means a shard did not finish and fails the gate), and fails
+  when a mutant is missed or timed out but not on the baseline (a new gap),
+  or is on the baseline but no longer missed or timed out (a stale entry:
+  delete it, so the list keeps naming only real gaps). With `--summary FILE`
+  it appends a Markdown report to FILE.
 - `ratchet BASELINE BASE_REF` fails when BASELINE holds an entry, or one more
   copy of an entry, than BASELINE at git ref BASE_REF: the list may only shrink.
   A base without the file, or an unresolved ref outside CI, passes with a note.
@@ -24,6 +25,7 @@ Subcommands:
 
 import argparse
 import collections
+import json
 import os
 import pathlib
 import re
@@ -52,8 +54,12 @@ def read_out_dirs(root, shards):
         raise ValueError(f"{root}: {len(out_dirs)} shard directories, expected {shards}")
     found = collections.Counter()
     for out_dir in out_dirs:
-        if not (out_dir / "outcomes.json").is_file():
-            raise ValueError(f"{out_dir}: no outcomes.json; the shard did not finish")
+        # cargo-mutants rewrites outcomes.json as it goes and sets `end_time`
+        # only once every mutant is tested, so a shard stopped at its time
+        # limit leaves the file without one.
+        outcomes = out_dir / "outcomes.json"
+        if not outcomes.is_file() or json.loads(outcomes.read_text())["end_time"] is None:
+            raise ValueError(f"{out_dir}: the shard did not finish (no end_time in outcomes.json)")
         for outcome in OUTCOMES:
             path = out_dir / f"{outcome}.txt"
             if path.is_file():
