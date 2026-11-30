@@ -391,13 +391,37 @@ fn interchange_input() -> impl Strategy<Value = String> {
     prop::collection::vec(fragments, 0..48).prop_map(|parts| parts.concat())
 }
 
+/// Runs `parse` on `input` on a thread of its own and fails unless it returns
+/// within five seconds, without panicking. A reader that spins (the `kml` crate
+/// does on unclosed documents its pre-scan lets through, #135) then fails the
+/// property instead of hanging the whole test binary.
+#[cfg(any(feature = "geojson", feature = "wkt", feature = "gpx", feature = "kml"))]
+#[track_caller]
+fn returns(name: &str, input: &str, parse: impl FnOnce(&str) + Send + 'static) {
+    use std::sync::mpsc::RecvTimeoutError;
+    let (tx, rx) = std::sync::mpsc::channel();
+    let owned = input.to_owned();
+    std::thread::spawn(move || {
+        parse(&owned);
+        let _ = tx.send(());
+    });
+    match rx.recv_timeout(std::time::Duration::from_secs(5)) {
+        Ok(()) => {}
+        Err(RecvTimeoutError::Timeout) => panic!("{name}({input:?}) did not return"),
+        Err(RecvTimeoutError::Disconnected) => panic!("{name}({input:?}) panicked"),
+    }
+}
+
 #[cfg(any(feature = "geojson", feature = "wkt", feature = "gpx", feature = "kml"))]
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(1024))]
+    // No shrinking: a case that hangs leaves its thread spinning, and each
+    // shrink step that still hangs would leave another. The failing input is
+    // short enough to read as it is.
+    #![proptest_config(ProptestConfig { max_shrink_iters: 0, ..ProptestConfig::with_cases(1024) })]
 
-    /// No interchange parser panics on arbitrary input: each either parses or
-    /// returns an error, for arbitrary text and for input shaped like JSON and
-    /// XML, whose malformed documents reach furthest into the parsers.
+    /// No interchange parser panics or hangs on arbitrary input: each either
+    /// parses or returns an error, for arbitrary text and for input shaped like
+    /// JSON and XML, whose malformed documents reach furthest into the parsers.
     #[test]
     fn interchange_parsers_never_panic_on_arbitrary_input(
         input in prop_oneof![
@@ -409,16 +433,16 @@ proptest! {
         lon_lat in any::<bool>(),
     ) {
         #[cfg(feature = "geojson")]
-        let _ = interchange::parse_geojson(&input);
+        returns("parse_geojson", &input, |s| { let _ = interchange::parse_geojson(s); });
         #[cfg(feature = "wkt")]
-        let _ = interchange::parse_wkt(
-            &input,
-            if lon_lat { AxisOrder::LonLat } else { AxisOrder::LatLon },
-        );
+        returns("parse_wkt", &input, move |s| {
+            let axes = if lon_lat { AxisOrder::LonLat } else { AxisOrder::LatLon };
+            let _ = interchange::parse_wkt(s, axes);
+        });
         #[cfg(feature = "gpx")]
-        let _ = interchange::parse_gpx(&input);
+        returns("parse_gpx", &input, |s| { let _ = interchange::parse_gpx(s); });
         #[cfg(feature = "kml")]
-        let _ = interchange::parse_kml(&input);
+        returns("parse_kml", &input, |s| { let _ = interchange::parse_kml(s); });
         let _ = lon_lat;
     }
 }
