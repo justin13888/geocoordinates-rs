@@ -283,8 +283,19 @@ fn decode_accepts_single_digit_zone() {
 
 #[test]
 fn decode_rejects_three_digit_zone() {
-    // A three-digit zone designator (split > 2) is malformed.
-    assert_invalid_grid_ref(Mgrs::try_from("012TWK0000027757"));
+    // A three-digit zone designator (split > 2) is malformed, even one whose
+    // value is a valid zone: it is not read as zone 12.
+    assert_malformed("012TWK0000027757");
+    assert_malformed("112TWK0000027757");
+}
+
+/// `s` is rejected as malformed, not read as a reference outside its zone.
+#[track_caller]
+fn assert_malformed(s: &str) {
+    assert_eq!(
+        Mgrs::parse(s).unwrap_err().to_string(),
+        format!("invalid MGRS reference: {s:?} is not a well-formed reference")
+    );
 }
 
 /// Every malformed reference is rejected as `InvalidGridRef` naming `"MGRS"`.
@@ -339,8 +350,10 @@ fn parsing_rejects_malformed_references() {
 #[test]
 fn ups_zone_z_rejects_columns_beyond_its_alphabet() {
     assert!(Mgrs::try_from("ZJH0000000000").is_ok());
-    for s in ["ZKH0000000000", "ZRH0000000000"] {
-        assert_invalid_grid_ref(Mgrs::try_from(s));
+    // Rejected as letters zone Z does not use, not read with zone B's
+    // alphabet as a square outside the zone.
+    for s in ["ZKH0000000000", "ZRH0000000000", "ZKH"] {
+        assert_malformed(s);
     }
     assert!(Mgrs::try_from("BKH0000000000").is_ok());
 }

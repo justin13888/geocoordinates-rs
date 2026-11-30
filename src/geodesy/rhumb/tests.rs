@@ -330,6 +330,17 @@ fn direct_from_inside_the_pole_band_may_leave_or_stay() {
     // The southern mirror image.
     let p = rhumb_destination(c(-89.999_999_999_99, 0.0), 315.0, m(1_000.0)).unwrap();
     assert!(p.lat() > -89.999_999_999_99, "{p:?}");
+    // Due east or west neither nears nor leaves the pole: the line circles
+    // the parallel it starts on (its rectifying latitude does not move in
+    // f64), so it has a destination there.
+    for (lat, bearing) in [
+        (start.lat(), 90.0),
+        (start.lat(), 270.0),
+        (-start.lat(), 90.0),
+    ] {
+        let p = rhumb_destination(c(lat, 0.0), bearing, m(1.0)).unwrap();
+        assert_close(p.lat(), lat, DEGREES);
+    }
     // Heading poleward from there still reaches the pole.
     assert_invalid(rhumb_destination(start, 45.0, m(1.0)), "distance");
     assert_invalid(
