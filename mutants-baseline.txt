@@ -1,0 +1,7 @@
+# Mutants the full-tree run (.github/workflows/mutants-all.yml) misses or times
+# out, one per line as `missed FILE: DESCRIPTION` or `timeout FILE: DESCRIPTION`:
+# cargo-mutants' own line with its line and column dropped, so an edit above a
+# mutant does not move it. The weekly run fails on a survivor not listed here and
+# on a listed one it now catches; `mise run mutants-baseline-ratchet` fails a
+# change that adds an entry. So the list may only shrink: kill a new survivor
+# with a test, or argue it equivalent in .cargo/mutants.toml.

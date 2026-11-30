@@ -36,6 +36,11 @@ geocoordinates = { path = "../..", features = ["geojson", "wkt", "gpx", "kml", "
 uniffi = { version = "0.31", features = ["cli"] }
 thiserror = "2.0"
 
+[dev-dependencies]
+# Encodes the tests' edge-case gazetteers (an empty one) in the format the
+# `reverse` feature reads, as the core crate's tests do.
+geocoordinates-gazetteer = { path = "../geocoordinates-gazetteer" }
+
 [[bin]]
 # Standard library-mode bindgen shim; `uniffi-bindgen generate --library` runs
 # through this so the bindgen version is locked to the runtime's `uniffi`.

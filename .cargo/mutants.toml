@@ -7,6 +7,12 @@
 # not belong here: kill it with a behaviour-named test instead, and never
 # exclude a whole file or function to make a run pass.
 exclude_re = [
+    # The FFI mirror of `ParseErrorKind` maps each core kind to its namesake and
+    # sends any kind added later through a wildcard arm to `Syntax`, which
+    # AGENTS.md mandates (the core enum is `#[non_exhaustive]`). Deleting the
+    # explicit `Syntax => Syntax` arm sends `Syntax` through that wildcard to the
+    # same `Syntax`, so no input tells the two apart.
+    'crates/geocoordinates-ffi/src/error\.rs:.*: delete match arm gc::ParseErrorKind::Syntax in <impl From<gc::ParseErrorKind> for ParseErrorKind>::from',
     # index::kdtree::build_node chooses where to split, not what is stored: every
     # point lands in exactly one leaf whatever the leaf size or split axis, and
     # the box around each node is computed from its points. So these change the

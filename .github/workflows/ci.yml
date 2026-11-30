@@ -94,6 +94,10 @@ jobs:
       # pushed branch, so the baseline can only shrink across either path.
       - name: Check file lengths against the baseline
         run: mise run file-length-check "${{ github.event.pull_request.base.sha || github.event.before }}"
+      # mutants-baseline.txt lists the full-tree mutation run's survivors; like
+      # the file-length baseline it may only shrink, against the same base.
+      - name: Check the mutation baseline only shrinks
+        run: mise run mutants-baseline-ratchet "${{ github.event.pull_request.base.sha || github.event.before }}"
 
   clippy:
     name: Clippy

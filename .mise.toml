@@ -29,8 +29,9 @@ RUSTFLAGS = "-D warnings"
 postinstall = "hk install --mise"
 
 [vars]
-# Central flags shared by both mutation tasks: published crate only, all features.
-mutants_flags = "--package geocoordinates --all-features"
+# Flags shared by the mutation tasks: every workspace crate (the FFI mirror gates
+# each release, the gazetteer writes `reverse`'s data), all features.
+mutants_flags = "--workspace --all-features"
 # Nightly whose rustdoc JSON the public API tasks read.
 public_api_toolchain = "nightly-2026-09-25"
 # Line limit for every tracked file not listed in `.file-length-baseline`.
@@ -369,7 +370,7 @@ description = "core gates: fmt-check + lint + test"
 run = ["mise run fmt-check", "mise run lint", "mise run test"]
 
 [tasks.scripts-test]
-description = "Fixture tests for scripts/check_public_paths.py and the gate tasks here"
+description = "Fixture tests for the gate scripts under scripts/ and the gate tasks here"
 run = "python3 -I -B -m unittest discover -s scripts/tests"
 
 # --- File length ---
@@ -492,12 +493,43 @@ fi
 cargo mutants {{ vars.mutants_flags }} --in-diff "$diff"
 '''
 
+# The weekly workflow runs one round-robin shard per job (`mutants-all 3/16`),
+# which spreads each file's mutants evenly. No argument mutates the whole tree.
 [tasks.mutants-all]
-description = "Full-tree mutation test of the published crate (slow, may report gaps)"
+description = "Full-tree mutation test of the workspace, or one k/N shard of it (slow)"
 depends = ["mutants-anchor-check"]
 tools = { "cargo:cargo-mutants" = "27.1.0" }
 env = { RUSTFLAGS = "" } # as in `mutants`
-run = "cargo mutants {{ vars.mutants_flags }}"
+usage = 'arg "[shard]" help="Run only shard k of N, written k/N (0-based k)" default=""'
+run = 'cargo mutants {{ vars.mutants_flags }} ${usage_shard:+--shard "$usage_shard" --sharding round-robin}'
+
+# `mutants-baseline.txt` lists the full-tree run's survivors (format in the file).
+# The check fails the weekly run when the survivors differ from it; the ratchet
+# fails a change that adds an entry. Both run scripts/mutants_baseline.py.
+[tasks.mutants-baseline-check]
+description = "Fail when the full-tree run's survivors differ from mutants-baseline.txt"
+usage = '''
+flag "--summary <file>" help="Append a Markdown report to this file"
+arg "<shards>" help="How many shards the run had"
+arg "<root>" help="Directory holding one mutants.out directory per shard"
+'''
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+summary=()
+if [ -n "${usage_summary:-}" ]; then summary=(--summary "$usage_summary"); fi
+python3 -I -B "{{ config_root }}/scripts/mutants_baseline.py" compare "${summary[@]}" \
+    --shards "$usage_shards" mutants-baseline.txt "$usage_root"
+'''
+
+[tasks.mutants-baseline-ratchet]
+description = "Fail when mutants-baseline.txt gains an entry vs the base"
+usage = 'arg "[base]" help="Ref whose baseline this one may not exceed" default="origin/master"'
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+python3 -I -B "{{ config_root }}/scripts/mutants_baseline.py" ratchet mutants-baseline.txt "${usage_base:-origin/master}"
+'''
 
 # --- Commit message linting (Conventional Commits via convco) ---
 
