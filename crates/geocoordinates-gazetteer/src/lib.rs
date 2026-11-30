@@ -215,7 +215,13 @@ struct Writer {
 
 impl Writer {
     fn varint(&mut self, mut value: u64) {
-        while value >= 0x80 {
+        // A `u64` takes at most ten 7-bit groups, nine of them continued. The
+        // bound keeps the loop finite whatever its exit test says, so a wrong
+        // test writes wrong bytes instead of spinning.
+        for _ in 0..9 {
+            if value < 0x80 {
+                break;
+            }
             self.out.push((value as u8) | 0x80);
             value >>= 7;
         }
