@@ -370,7 +370,7 @@ description = "core gates: fmt-check + lint + test"
 run = ["mise run fmt-check", "mise run lint", "mise run test"]
 
 [tasks.scripts-test]
-description = "Fixture tests for scripts/check_public_paths.py and the gate tasks here"
+description = "Fixture tests for the gate scripts under scripts/ and the gate tasks here"
 run = "python3 -I -B -m unittest discover -s scripts/tests"
 
 # --- File length ---

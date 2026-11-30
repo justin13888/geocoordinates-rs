@@ -206,7 +206,7 @@ mise run check   # fmt-check + clippy + tests
 | `mise run ffi-check`        | Clippy on the FFI crate (the mirror gates every release)             |
 | `mise run ffi-test`         | Tests for the FFI crate (`mise run test` covers only the core crate) |
 | `mise run version-check`    | Every crate and binding manifest ships the workspace version (`mise run version-sync` fixes npm) |
-| `mise run scripts-test`     | Fixture tests for `scripts/check_public_paths.py` and the `file-length-check`, `coverage-ratchet` and `version-check` tasks |
+| `mise run scripts-test`     | Fixture tests for `scripts/check_public_paths.py`, `scripts/mutants_baseline.py`, and the `file-length-check`, `coverage-ratchet`, `version-check` and `mutants-anchor-check` tasks |
 | `mise run doc`              | Rustdoc build (CI denies its warnings)                               |
 | `mise run public-api-check` | Every public item has one path besides any prelude entry, no fewer items than the floor in `scripts/check_public_paths.py`, and the surface matches the snapshots in `public-api/` (pinned nightly rustdoc JSON, `cargo-public-api`) |
 | `mise run features`         | Library check with no features and each feature alone (cargo-hack); tests with no features |
@@ -221,6 +221,7 @@ mise run check   # fmt-check + clippy + tests
 | `mise run coverage`         | Coverage report; fails under the line floor in `.coverage-baseline`  |
 | `mise run coverage-ratchet` | Fails if the floor in `.coverage-baseline` falls below `origin/master`'s |
 | `mise run mutants`          | Mutation tests on the lines changed vs `origin/master`               |
+| `mise run mutants-baseline-ratchet` | `mutants-baseline.txt` (the full-tree run's survivors) may only shrink vs `origin/master` |
 
 Other common tasks:
 
@@ -230,6 +231,7 @@ Other common tasks:
 | `mise run check`        | Core gates: fmt-check + lint + test   |
 | `mise run public-api-snapshot` | Regenerate the public API snapshots in `public-api/` |
 | `mise run bindings`     | Generate FFI bindings (all languages) |
+| `mise run mutants-all`  | Full-tree mutation test of the workspace (`mise run mutants-all k/N` runs one shard; CI's weekly run shards it and gates the result on `mutants-baseline.txt`) |
 
 A pull request that changes the public API runs `mise run public-api-snapshot`
 and commits the regenerated `public-api/` files in the same diff, so every
