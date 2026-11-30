@@ -289,6 +289,7 @@ maintenance that closed no finding.
 | #272 | #308 | Reconcile `AGENTS.md`, both READMEs, the crate docs and this ledger with the settled API; re-measure the baseline | — |
 | #331 | #368 | `GeoBounds::from_edges` is public, and the FFI `GeoBounds` conversion delegates to it, amending G36 | G54 |
 | #379 | #380 | `GeoBounds::from_edges` takes the named-edge `GeoBoundsEdges` record instead of four positional `f64`s | G54 |
+| #281 | #384 | Full-tree mutation testing redone: 48 round-robin shards of the whole workspace (the FFI mirror and the gazetteer builder join the run), gated on a shrink-only `mutants-baseline.txt` | — |
 
 ## 0.15.0 gate checklist
 

@@ -7,10 +7,11 @@ name: Full-tree mutation tests
 # a mutant is missed or times out but is not on the list, when a listed mutant is
 # now caught (delete its entry), and when any shard did not finish.
 #
-# Sizing: the shard count is set so each shard finishes within half its step
-# limit, with room for the tree to grow. A complete run at 16 shards (see
-# STABILIZATION.md) took at most the time recorded there; raise SHARDS (and the
-# matrix below with it) when the slowest shard nears half of `timeout-minutes`.
+# Sizing: each shard must finish within half its limits (80-minute step, 90-minute
+# job). Split 16 ways (run 46378713913, ~6,000 mutants), shards took 55 to 100
+# minutes and one hit its step limit, so the run is split 48 ways: in run 46394895948 the slowest
+# shard job took 34 minutes and the mean 27. Raise SHARDS (and the matrix below
+# with it) when the slowest shard nears 40 minutes.
 
 on:
   schedule:
