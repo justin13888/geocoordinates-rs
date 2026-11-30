@@ -371,6 +371,31 @@ mod tests {
     }
 
     #[test]
+    fn division_indices_are_written_one_up_so_zero_means_none() {
+        let admin = |code: &str| Admin {
+            code: code.to_owned(),
+            name: code.to_owned(),
+        };
+        let mut dataset = Dataset::new("d", "a");
+        dataset.admin1 = vec![admin("01"), admin("02")];
+        dataset.admin2 = vec![admin("03"), admin("04")];
+        let mut place = PlaceRow::new(1, 2, "P", *b"FR", FeatureClass::Locality);
+        (place.admin1, place.admin2) = (Some(0), Some(1));
+        dataset.places.push(place);
+        let mut none = PlaceRow::new(1, 2, "Q", *b"FR", FeatureClass::Locality);
+        (none.admin1, none.admin2) = (None, None);
+        dataset.places.push(none);
+        let bytes = encode(&dataset);
+        // Each record ends: country, class, population, admin1 + 1, admin2 + 1,
+        // localized-name count. The two places are the payload's last records.
+        let class = FeatureClass::Locality as u8;
+        let tail = [b'F', b'R', class, 0, 1, 2, 0];
+        let record = |at: usize| &bytes[bytes.len() - at..][..7];
+        assert_eq!(record(7 + 4 + 4 + 1 + 7), tail);
+        assert_eq!(&bytes[bytes.len() - 7..], [b'F', b'R', class, 0, 0, 0, 0]);
+    }
+
+    #[test]
     fn the_header_states_the_payload_length() {
         let bytes = encode(&Dataset::new("2026-11-03", "x"));
         let length = u32::from_le_bytes(bytes[8..12].try_into().unwrap());

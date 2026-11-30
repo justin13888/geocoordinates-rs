@@ -346,6 +346,49 @@ mod tests {
     }
 
     #[test]
+    fn a_better_name_read_later_replaces_one_read_first() {
+        // Short (rank 1), then plain (rank 2), then another plain: the first
+        // plain name wins, neither the earlier worse one nor the later equal one.
+        let alternates = "\
+1\t2988507\tit\tPar.\t\t1\t\t\t\t
+2\t2988507\tit\tParigi\t\t\t\t\t\t
+3\t2988507\tit\tParigi bis\t\t\t\t\t\t
+";
+        let dataset = from_geonames(
+            CITIES.as_bytes(),
+            ADMIN1.as_bytes(),
+            ADMIN2.as_bytes(),
+            Some(alternates.as_bytes()),
+            &["it".to_owned()],
+            "x",
+        )
+        .unwrap();
+        assert_eq!(dataset.places[0].localized, [(0, "Parigi".to_owned())]);
+    }
+
+    #[test]
+    fn skips_rows_without_an_uppercase_country_a_p_class_or_a_name() {
+        let row = |name: &str, class: &str, country: &str| {
+            format!("1\t{name}\t{name}\t\t1\t1\t{class}\tPPL\t{country}\t\t\t\t\t\t\n")
+        };
+        let rows = [
+            row("Lower", "P", "fr"),
+            row("Mixed", "P", "Fr"),
+            row("Mixed2", "P", "fR"),
+            row("Digit", "P", "F1"),
+            row("Long", "P", "FRA"),
+            row("Area", "A", "FR"),
+            row("", "P", "FR"),
+            row("Kept", "P", "FR"),
+        ]
+        .concat();
+        let dataset =
+            from_geonames(rows.as_bytes(), &b""[..], &b""[..], None::<&[u8]>, &[], "x").unwrap();
+        let names: Vec<&str> = dataset.places.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["Kept"]);
+    }
+
+    #[test]
     fn reads_no_alternate_names_without_languages() {
         let dataset = build(&[]).unwrap();
         assert!(dataset.places.iter().all(|p| p.localized.is_empty()));
