@@ -1,4 +1,34 @@
 pub mod geocoordinates::exif
+pub enum geocoordinates::exif::AuxiliaryTag
+pub geocoordinates::exif::AuxiliaryTag::Altitude
+pub geocoordinates::exif::AuxiliaryTag::Dop
+pub geocoordinates::exif::AuxiliaryTag::HPositioningError
+pub geocoordinates::exif::AuxiliaryTag::ImgDirection
+pub geocoordinates::exif::AuxiliaryTag::Speed
+pub geocoordinates::exif::AuxiliaryTag::TimeStamp
+pub geocoordinates::exif::AuxiliaryTag::Track
+impl core::clone::Clone for geocoordinates::exif::AuxiliaryTag
+pub fn geocoordinates::exif::AuxiliaryTag::clone(&self) -> Self
+impl core::cmp::Eq for geocoordinates::exif::AuxiliaryTag
+impl core::cmp::PartialEq for geocoordinates::exif::AuxiliaryTag
+pub fn geocoordinates::exif::AuxiliaryTag::eq(&self, &Self) -> bool
+impl core::fmt::Debug for geocoordinates::exif::AuxiliaryTag
+pub fn geocoordinates::exif::AuxiliaryTag::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for geocoordinates::exif::AuxiliaryTag
+pub fn geocoordinates::exif::AuxiliaryTag::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for geocoordinates::exif::AuxiliaryTag
+impl core::marker::StructuralPartialEq for geocoordinates::exif::AuxiliaryTag
+impl serde_core::ser::Serialize for geocoordinates::exif::AuxiliaryTag
+pub fn geocoordinates::exif::AuxiliaryTag::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for geocoordinates::exif::AuxiliaryTag
+pub fn geocoordinates::exif::AuxiliaryTag::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for geocoordinates::exif::AuxiliaryTag
+impl core::marker::Send for geocoordinates::exif::AuxiliaryTag
+impl core::marker::Sync for geocoordinates::exif::AuxiliaryTag
+impl core::marker::Unpin for geocoordinates::exif::AuxiliaryTag
+impl core::marker::UnsafeUnpin for geocoordinates::exif::AuxiliaryTag
+impl core::panic::unwind_safe::RefUnwindSafe for geocoordinates::exif::AuxiliaryTag
+impl core::panic::unwind_safe::UnwindSafe for geocoordinates::exif::AuxiliaryTag
 pub enum geocoordinates::exif::AuxiliaryTagPolicy
 pub geocoordinates::exif::AuxiliaryTagPolicy::Drop
 pub geocoordinates::exif::AuxiliaryTagPolicy::Reject
@@ -26,6 +56,35 @@ impl core::marker::Unpin for geocoordinates::exif::AuxiliaryTagPolicy
 impl core::marker::UnsafeUnpin for geocoordinates::exif::AuxiliaryTagPolicy
 impl core::panic::unwind_safe::RefUnwindSafe for geocoordinates::exif::AuxiliaryTagPolicy
 impl core::panic::unwind_safe::UnwindSafe for geocoordinates::exif::AuxiliaryTagPolicy
+pub enum geocoordinates::exif::DropReason
+pub geocoordinates::exif::DropReason::MissingRef
+pub geocoordinates::exif::DropReason::Negative
+pub geocoordinates::exif::DropReason::OutOfRange
+pub geocoordinates::exif::DropReason::UnknownRef
+pub geocoordinates::exif::DropReason::Unreadable
+pub geocoordinates::exif::DropReason::ZeroDenominator
+impl core::clone::Clone for geocoordinates::exif::DropReason
+pub fn geocoordinates::exif::DropReason::clone(&self) -> Self
+impl core::cmp::Eq for geocoordinates::exif::DropReason
+impl core::cmp::PartialEq for geocoordinates::exif::DropReason
+pub fn geocoordinates::exif::DropReason::eq(&self, &Self) -> bool
+impl core::fmt::Debug for geocoordinates::exif::DropReason
+pub fn geocoordinates::exif::DropReason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for geocoordinates::exif::DropReason
+pub fn geocoordinates::exif::DropReason::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for geocoordinates::exif::DropReason
+impl core::marker::StructuralPartialEq for geocoordinates::exif::DropReason
+impl serde_core::ser::Serialize for geocoordinates::exif::DropReason
+pub fn geocoordinates::exif::DropReason::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for geocoordinates::exif::DropReason
+pub fn geocoordinates::exif::DropReason::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for geocoordinates::exif::DropReason
+impl core::marker::Send for geocoordinates::exif::DropReason
+impl core::marker::Sync for geocoordinates::exif::DropReason
+impl core::marker::Unpin for geocoordinates::exif::DropReason
+impl core::marker::UnsafeUnpin for geocoordinates::exif::DropReason
+impl core::panic::unwind_safe::RefUnwindSafe for geocoordinates::exif::DropReason
+impl core::panic::unwind_safe::UnwindSafe for geocoordinates::exif::DropReason
 pub enum geocoordinates::exif::ExifRational
 pub geocoordinates::exif::ExifRational::Signed(i32, i32)
 pub geocoordinates::exif::ExifRational::Unsigned(u32, u32)
@@ -110,6 +169,7 @@ impl core::panic::unwind_safe::UnwindSafe for geocoordinates::exif::NullIslandPo
 #[non_exhaustive] pub struct geocoordinates::exif::CaptureGeo
 pub geocoordinates::exif::CaptureGeo::direction: core::option::Option<geocoordinates::exif::NorthBearing>
 pub geocoordinates::exif::CaptureGeo::dop: core::option::Option<f64>
+pub geocoordinates::exif::CaptureGeo::dropped: alloc::vec::Vec<geocoordinates::exif::DroppedTag>
 pub geocoordinates::exif::CaptureGeo::fix: geocoordinates::fix::Fix
 pub geocoordinates::exif::CaptureGeo::speed_mps: core::option::Option<f64>
 pub geocoordinates::exif::CaptureGeo::track: core::option::Option<geocoordinates::exif::NorthBearing>
@@ -137,6 +197,31 @@ impl core::marker::Unpin for geocoordinates::exif::CaptureGeo
 impl core::marker::UnsafeUnpin for geocoordinates::exif::CaptureGeo
 impl core::panic::unwind_safe::RefUnwindSafe for geocoordinates::exif::CaptureGeo
 impl core::panic::unwind_safe::UnwindSafe for geocoordinates::exif::CaptureGeo
+#[non_exhaustive] pub struct geocoordinates::exif::DroppedTag
+pub geocoordinates::exif::DroppedTag::reason: geocoordinates::exif::DropReason
+pub geocoordinates::exif::DroppedTag::tag: geocoordinates::exif::AuxiliaryTag
+impl core::clone::Clone for geocoordinates::exif::DroppedTag
+pub fn geocoordinates::exif::DroppedTag::clone(&self) -> Self
+impl core::cmp::Eq for geocoordinates::exif::DroppedTag
+impl core::cmp::PartialEq for geocoordinates::exif::DroppedTag
+pub fn geocoordinates::exif::DroppedTag::eq(&self, &Self) -> bool
+impl core::fmt::Debug for geocoordinates::exif::DroppedTag
+pub fn geocoordinates::exif::DroppedTag::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for geocoordinates::exif::DroppedTag
+pub fn geocoordinates::exif::DroppedTag::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for geocoordinates::exif::DroppedTag
+impl core::marker::StructuralPartialEq for geocoordinates::exif::DroppedTag
+impl serde_core::ser::Serialize for geocoordinates::exif::DroppedTag
+pub fn geocoordinates::exif::DroppedTag::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for geocoordinates::exif::DroppedTag
+pub fn geocoordinates::exif::DroppedTag::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for geocoordinates::exif::DroppedTag
+impl core::marker::Send for geocoordinates::exif::DroppedTag
+impl core::marker::Sync for geocoordinates::exif::DroppedTag
+impl core::marker::Unpin for geocoordinates::exif::DroppedTag
+impl core::marker::UnsafeUnpin for geocoordinates::exif::DroppedTag
+impl core::panic::unwind_safe::RefUnwindSafe for geocoordinates::exif::DroppedTag
+impl core::panic::unwind_safe::UnwindSafe for geocoordinates::exif::DroppedTag
 #[non_exhaustive] pub struct geocoordinates::exif::ExifGps
 pub geocoordinates::exif::ExifGps::altitude: core::option::Option<geocoordinates::exif::ExifRational>
 pub geocoordinates::exif::ExifGps::altitude_ref: core::option::Option<u8>

@@ -4,29 +4,56 @@
 use super::tests::{U, base, field_of, rejections, text, whole, xmp_base};
 use super::xmp_tests::xmp_rejections;
 use super::{
-    AuxiliaryTagPolicy, CaptureGeo, ExifGps, ExifOptions, ExifRational, NullIslandPolicy, XmpGps,
+    AuxiliaryTag, AuxiliaryTagPolicy, CaptureGeo, DropReason, DroppedTag, ExifGps, ExifOptions,
+    ExifRational, NullIslandPolicy, XmpGps,
 };
 use crate::{Error, ParseErrorKind};
 use proptest::prelude::*;
 
 const DROP: ExifOptions = ExifOptions::new().with_invalid_auxiliary(AuxiliaryTagPolicy::Drop);
 
-/// The tag a field's drop note names; `None` for a position field.
-fn auxiliary_tag(field: &str) -> Option<&'static str> {
+/// The tag a field's drop note names, and its [`AuxiliaryTag`]; `None` for a
+/// position field.
+fn auxiliary_tag(field: &str) -> Option<(&'static str, AuxiliaryTag)> {
     Some(match field {
-        "altitude" | "altitude_ref" => "GPSAltitude",
-        "h_positioning_error" => "GPSHPositioningError",
-        "dop" => "GPSDOP",
-        "time_stamp" => "GPSTimeStamp",
-        "img_direction" | "img_direction_ref" => "GPSImgDirection",
-        "speed" | "speed_ref" => "GPSSpeed",
-        "track" | "track_ref" => "GPSTrack",
+        "altitude" | "altitude_ref" => ("GPSAltitude", AuxiliaryTag::Altitude),
+        "h_positioning_error" => ("GPSHPositioningError", AuxiliaryTag::HPositioningError),
+        "dop" => ("GPSDOP", AuxiliaryTag::Dop),
+        "time_stamp" => ("GPSTimeStamp", AuxiliaryTag::TimeStamp),
+        "img_direction" | "img_direction_ref" => ("GPSImgDirection", AuxiliaryTag::ImgDirection),
+        "speed" | "speed_ref" => ("GPSSpeed", AuxiliaryTag::Speed),
+        "track" | "track_ref" => ("GPSTrack", AuxiliaryTag::Track),
         _ => return None,
     })
 }
 
-/// The position is kept, the field's output is absent, and one note says why.
-fn assert_dropped(capture: &CaptureGeo, field: &str, tag: &str) {
+/// The [`DropReason`] the error `Reject` fails with is reported under.
+fn reason_of(error: &Error) -> DropReason {
+    match error {
+        Error::Parse {
+            kind: ParseErrorKind::Syntax,
+            ..
+        } => DropReason::Unreadable,
+        Error::InvalidValue { field, .. } if field.ends_with("_ref") => DropReason::UnknownRef,
+        Error::InvalidValue { detail, .. } if detail.starts_with("zero denominator") => {
+            DropReason::ZeroDenominator
+        }
+        Error::InvalidValue { detail, .. } if detail.starts_with("must be nonnegative") => {
+            DropReason::Negative
+        }
+        Error::InvalidValue { .. } => DropReason::OutOfRange,
+        other => panic!("not an auxiliary error: {other:?}"),
+    }
+}
+
+/// The position is kept, the field's output is absent, one note says why, and one
+/// [`DroppedTag`] names the tag with the reason `rejected` gives.
+fn assert_dropped(
+    capture: &CaptureGeo,
+    field: &str,
+    (tag, auxiliary): (&str, AuxiliaryTag),
+    rejected: &Error,
+) {
     let coord = capture.fix.coord;
     assert_eq!((coord.lat(), coord.lon()), (10.0, 20.0), "{field}");
     let absent = match field {
@@ -45,6 +72,11 @@ fn assert_dropped(capture: &CaptureGeo, field: &str, tag: &str) {
     assert_eq!(dropped.len(), 1, "{field}: {notes:?}");
     assert!(dropped[0].starts_with(tag), "{field}: {dropped:?}");
     assert!(dropped[0].contains(field), "{field}: {dropped:?}");
+    let expected = DroppedTag {
+        tag: auxiliary,
+        reason: reason_of(rejected),
+    };
+    assert_eq!(capture.dropped, [expected], "{field}: {rejected:?}");
 }
 
 #[test]
@@ -61,7 +93,8 @@ fn drop_keeps_the_position_past_each_invalid_auxiliary_tag() {
         let result = CaptureGeo::from_exif_with(gps, DROP);
         match auxiliary_tag(field) {
             Some(tag) => {
-                assert_dropped(&result.unwrap(), field, tag);
+                let rejected = CaptureGeo::from_exif(gps).unwrap_err();
+                assert_dropped(&result.unwrap(), field, tag, &rejected);
                 auxiliary_rows += 1;
             }
             None => assert!(
@@ -101,8 +134,8 @@ fn xmp_drop_keeps_the_position_past_each_invalid_auxiliary_property() {
         let result = CaptureGeo::from_xmp_with(&gps, DROP);
         match auxiliary_tag(field) {
             Some(tag) => {
-                assert!(CaptureGeo::from_xmp(&gps).is_err(), "{gps:?}");
-                assert_dropped(&result.unwrap(), field, tag);
+                let rejected = CaptureGeo::from_xmp(&gps).unwrap_err();
+                assert_dropped(&result.unwrap(), field, tag, &rejected);
                 auxiliary_rows += 1;
             }
             None => assert!(result.is_err(), "{gps:?}"),
@@ -131,12 +164,175 @@ fn drop_takes_a_value_and_its_ref_together() {
     assert_eq!(capture.speed_mps, None);
     assert_eq!(capture.track, None);
     assert_eq!(capture.dop, Some(2.0), "a valid tag is kept");
+    let dropped = |tag, reason| DroppedTag { tag, reason };
+    assert_eq!(
+        capture.dropped,
+        [
+            dropped(AuxiliaryTag::Altitude, DropReason::UnknownRef),
+            dropped(AuxiliaryTag::Speed, DropReason::UnknownRef),
+            dropped(AuxiliaryTag::ImgDirection, DropReason::UnknownRef),
+            dropped(AuxiliaryTag::Track, DropReason::ZeroDenominator),
+        ],
+        "in tag order, a speed dropped for its Ref reported once"
+    );
     let notes = &capture.fix.source.unwrap().notes;
     assert_eq!(notes.iter().filter(|n| n.contains("dropped:")).count(), 4);
     assert!(
         !notes.iter().any(|n| n.contains("unit is unknown")),
         "a dropped speed is not also reported as unitless: {notes:?}"
     );
+}
+
+/// One row per reason and path, so a misclassification cannot hide behind
+/// [`reason_of`] agreeing with it.
+#[test]
+fn each_drop_reason_is_pinned() {
+    let exif = |gps: ExifGps| CaptureGeo::from_exif_with(&gps, DROP).unwrap().dropped;
+    let xmp = |gps: XmpGps| CaptureGeo::from_xmp_with(&gps, DROP).unwrap().dropped;
+    let one = |tag, reason| vec![DroppedTag { tag, reason }];
+    let cases = [
+        (
+            exif(ExifGps {
+                dop: Some(U(0, 0)),
+                ..base()
+            }),
+            one(AuxiliaryTag::Dop, DropReason::ZeroDenominator),
+        ),
+        (
+            exif(ExifGps {
+                altitude: Some(ExifRational::Signed(-3, 1)),
+                ..base()
+            }),
+            one(AuxiliaryTag::Altitude, DropReason::Negative),
+        ),
+        (
+            exif(ExifGps {
+                time_stamp: Some([whole(24), whole(0), whole(0)]),
+                date_stamp: text("2024:02:29"),
+                ..base()
+            }),
+            one(AuxiliaryTag::TimeStamp, DropReason::OutOfRange),
+        ),
+        (
+            exif(ExifGps {
+                track: Some(whole(360)),
+                ..base()
+            }),
+            one(AuxiliaryTag::Track, DropReason::OutOfRange),
+        ),
+        (
+            exif(ExifGps {
+                altitude_ref: Some(9),
+                ..base()
+            }),
+            one(AuxiliaryTag::Altitude, DropReason::UnknownRef),
+        ),
+        (
+            xmp(XmpGps {
+                h_positioning_error: text("ten"),
+                ..xmp_base()
+            }),
+            one(AuxiliaryTag::HPositioningError, DropReason::Unreadable),
+        ),
+        (
+            xmp(XmpGps {
+                altitude_ref: text("up"),
+                ..xmp_base()
+            }),
+            one(AuxiliaryTag::Altitude, DropReason::UnknownRef),
+        ),
+        (
+            xmp(XmpGps {
+                speed: text("5/0"),
+                speed_ref: text("K"),
+                ..xmp_base()
+            }),
+            one(AuxiliaryTag::Speed, DropReason::ZeroDenominator),
+        ),
+        (
+            xmp(XmpGps {
+                track: text(&format!("{}/0.001", "9".repeat(308))),
+                ..xmp_base()
+            }),
+            one(AuxiliaryTag::Track, DropReason::OutOfRange),
+        ),
+        (
+            xmp(XmpGps {
+                time_stamp: text("2024-02-29T12:00:00-24:00"),
+                ..xmp_base()
+            }),
+            one(AuxiliaryTag::TimeStamp, DropReason::OutOfRange),
+        ),
+    ];
+    for (got, expected) in cases {
+        assert_eq!(got, expected);
+    }
+}
+
+#[test]
+fn a_speed_without_its_ref_is_dropped_under_either_policy() {
+    let gps = ExifGps {
+        speed: Some(whole(12)),
+        ..base()
+    };
+    let xmp = XmpGps {
+        speed: text("12"),
+        ..xmp_base()
+    };
+    let missing = [DroppedTag {
+        tag: AuxiliaryTag::Speed,
+        reason: DropReason::MissingRef,
+    }];
+    for options in [ExifOptions::new(), DROP] {
+        for capture in [
+            CaptureGeo::from_exif_with(&gps, options).unwrap(),
+            CaptureGeo::from_xmp_with(&xmp, options).unwrap(),
+        ] {
+            assert_eq!(capture.speed_mps, None);
+            assert_eq!(capture.dropped, missing, "{options:?}");
+            let notes = &capture.fix.source.unwrap().notes;
+            assert!(
+                notes.iter().any(|n| n.contains("unit is unknown")),
+                "{notes:?}"
+            );
+        }
+    }
+}
+
+/// A ref-less speed is recorded at its own position, not after every other drop,
+/// so `dropped` and the notes both stay in tag order.
+#[test]
+fn a_speed_without_its_ref_keeps_its_place_in_tag_order() {
+    let gps = ExifGps {
+        altitude_ref: Some(9),
+        speed: Some(whole(12)),
+        track: Some(whole(360)),
+        ..base()
+    };
+    let xmp = XmpGps {
+        altitude_ref: text("up"),
+        speed: text("12"),
+        track: text("360"),
+        ..xmp_base()
+    };
+    let dropped = |tag, reason| DroppedTag { tag, reason };
+    let expected = [
+        dropped(AuxiliaryTag::Altitude, DropReason::UnknownRef),
+        dropped(AuxiliaryTag::Speed, DropReason::MissingRef),
+        dropped(AuxiliaryTag::Track, DropReason::OutOfRange),
+    ];
+    for capture in [
+        CaptureGeo::from_exif_with(&gps, DROP).unwrap(),
+        CaptureGeo::from_xmp_with(&xmp, DROP).unwrap(),
+    ] {
+        assert_eq!(capture.dropped, expected);
+        let notes = &capture.fix.source.unwrap().notes;
+        let order: Vec<_> = ["GPSAltitude", "GPSSpeed", "GPSTrack"]
+            .iter()
+            .map(|tag| notes.iter().position(|n| n.starts_with(tag)).unwrap())
+            .collect();
+        assert!(order.is_sorted(), "{notes:?}");
+    }
 }
 
 #[test]
@@ -148,10 +344,9 @@ fn drop_changes_nothing_when_every_tag_is_valid() {
         speed_ref: text("K"),
         ..base()
     };
-    assert_eq!(
-        CaptureGeo::from_exif_with(&gps, DROP).unwrap(),
-        CaptureGeo::from_exif(&gps).unwrap()
-    );
+    let capture = CaptureGeo::from_exif_with(&gps, DROP).unwrap();
+    assert!(capture.dropped.is_empty(), "{:?}", capture.dropped);
+    assert_eq!(capture, CaptureGeo::from_exif(&gps).unwrap());
 }
 
 #[test]
@@ -229,6 +424,29 @@ fn invalid_auxiliary_round_trips_and_defaults_to_reject() {
     assert_eq!(serde_json::from_str::<ExifOptions>(&json).unwrap(), DROP);
     let options: ExifOptions = serde_json::from_str("{}").unwrap();
     assert_eq!(options.invalid_auxiliary, AuxiliaryTagPolicy::Reject);
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn dropped_round_trips_and_defaults_to_empty() {
+    let gps = ExifGps {
+        altitude: Some(U(0, 0)),
+        ..base()
+    };
+    let capture = CaptureGeo::from_exif_with(&gps, DROP).unwrap();
+    let json = serde_json::to_value(&capture).unwrap();
+    assert_eq!(
+        json["dropped"],
+        serde_json::json!([{"tag": "Altitude", "reason": "ZeroDenominator"}])
+    );
+    assert_eq!(
+        serde_json::from_value::<CaptureGeo>(json.clone()).unwrap(),
+        capture
+    );
+    let mut older = json;
+    older.as_object_mut().unwrap().remove("dropped");
+    let read: CaptureGeo = serde_json::from_value(older).unwrap();
+    assert!(read.dropped.is_empty());
 }
 
 /// Every option combination: both auxiliary-tag and both null-island policies.

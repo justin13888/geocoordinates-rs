@@ -109,6 +109,24 @@ fn assert_full(capture: &CaptureGeo) {
         })
     );
     assert_eq!(capture.dop, Some(2.0));
+    assert_eq!(capture.dropped, []);
+}
+
+#[test]
+fn a_speed_without_its_ref_crosses_as_dropped() {
+    let gps = ExifGps {
+        speed_ref: None,
+        ..full_ifd()
+    };
+    let capture = parse_exif(gps).unwrap();
+    assert_eq!(capture.speed_mps, None);
+    assert_eq!(
+        capture.dropped,
+        [DroppedTag {
+            tag: AuxiliaryTag::Speed,
+            reason: DropReason::MissingRef,
+        }]
+    );
 }
 
 #[test]
@@ -188,6 +206,13 @@ fn drop_keeps_the_position_past_an_invalid_auxiliary_tag() {
     let capture = parse_exif_with(gps, DROP).unwrap();
     assert!((capture.fix.coord.lat + 35.5).abs() < 1e-9);
     assert_eq!(capture.fix.coord.height, None);
+    assert_eq!(
+        capture.dropped,
+        [DroppedTag {
+            tag: AuxiliaryTag::Altitude,
+            reason: DropReason::ZeroDenominator,
+        }]
+    );
     let notes = capture.fix.source.unwrap().notes;
     assert!(
         notes.iter().any(|n| n.starts_with("GPSAltitude")),
@@ -202,6 +227,13 @@ fn drop_keeps_the_position_past_an_invalid_auxiliary_tag() {
     let capture = parse_xmp_with(xmp, DROP).unwrap();
     assert_eq!(capture.dop, None);
     assert!(capture.fix.coord.height.is_some(), "a valid tag is kept");
+    assert_eq!(
+        capture.dropped,
+        [DroppedTag {
+            tag: AuxiliaryTag::Dop,
+            reason: DropReason::ZeroDenominator,
+        }]
+    );
 
     let bad_position = ExifGps {
         latitude_ref: text("X"),
