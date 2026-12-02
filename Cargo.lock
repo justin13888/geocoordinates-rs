@@ -384,7 +384,7 @@ dependencies = [
 
 [[package]]
 name = "geocoordinates"
-version = "0.14.2"
+version = "0.15.0"
 dependencies = [
  "geocoordinates-gazetteer",
  "geocoordinates-geonames",
@@ -404,7 +404,7 @@ dependencies = [
 
 [[package]]
 name = "geocoordinates-ffi"
-version = "0.14.2"
+version = "0.15.0"
 dependencies = [
  "geocoordinates",
  "geocoordinates-gazetteer",
@@ -414,11 +414,11 @@ dependencies = [
 
 [[package]]
 name = "geocoordinates-gazetteer"
-version = "0.14.2"
+version = "0.15.0"
 
 [[package]]
 name = "geocoordinates-geonames"
-version = "0.14.2"
+version = "0.15.0"
 dependencies = [
  "geocoordinates-gazetteer",
 ]

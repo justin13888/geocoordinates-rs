@@ -69,7 +69,7 @@ resolver = "3"
 # line at the start of a line in this file: the release workflows stamp and read
 # it by that pattern.
 [workspace.package]
-version = "0.14.2"
+version = "0.15.0"
 
 # Every `pub` item needs a doc comment (see AGENTS.md). `warn` keeps local
 # iteration unblocked; CI's `RUSTFLAGS="-D warnings"` and clippy's `-D warnings`
@@ -108,7 +108,7 @@ s2 = { version = "0.0.13", optional = true, default-features = false }
 # [features]), a crate of its own because the data is CC BY 4.0. It ships the
 # workspace version: release-plz rewrites this requirement when it bumps that
 # version, and `mise run version-check` fails when the two differ.
-geocoordinates-geonames = { version = "0.14.2", path = "crates/geocoordinates-geonames", optional = true }
+geocoordinates-geonames = { version = "0.15.0", path = "crates/geocoordinates-geonames", optional = true }
 
 [dev-dependencies]
 proptest = { version = "1.11.0", default-features = false, features = ["std"] }
