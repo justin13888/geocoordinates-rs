@@ -1,7 +1,7 @@
 //! The XMP `exif:GPS*` string forms, reduced to the same tags as the IFD path.
 
-use super::build::{Stamp, Tags, clean, present};
-use super::{CaptureGeo, ExifOptions, no_fix};
+use super::build::{Invalid, Stamp, TagValue, Tags, clean, present};
+use super::{CaptureGeo, DropReason, ExifOptions, no_fix};
 use crate::{Error, ParseErrorKind, Result};
 
 /// The XMP `exif:GPS*` property values, as a reader extracted them. Every field is
@@ -190,46 +190,58 @@ fn decimal(text: &str) -> Option<f64> {
 }
 
 /// A blank-as-absent `n/d` or decimal property.
-fn number(value: Option<&str>, field: &'static str) -> Result<Option<f64>> {
+fn number(value: Option<&str>, field: &'static str) -> TagValue<f64> {
     let Some(value) = value.map(clean).filter(|v| !v.is_empty()) else {
         return Ok(None);
     };
+    let unreadable = || Invalid::from(syntax(field, value));
     let Some((numerator, denominator)) = value.split_once('/') else {
-        return decimal(value).map(Some).ok_or_else(|| syntax(field, value));
+        return decimal(value).map(Some).ok_or_else(unreadable);
     };
-    let numerator = decimal(numerator).ok_or_else(|| syntax(field, value))?;
-    let denominator = decimal(denominator).ok_or_else(|| syntax(field, value))?;
+    let numerator = decimal(numerator).ok_or_else(unreadable)?;
+    let denominator = decimal(denominator).ok_or_else(unreadable)?;
     if denominator == 0.0 {
-        return Err(Error::InvalidValue {
-            field,
-            detail: format!("zero denominator in {value}"),
-        });
+        return Err(Invalid::new(
+            DropReason::ZeroDenominator,
+            Error::InvalidValue {
+                field,
+                detail: format!("zero denominator in {value}"),
+            },
+        ));
     }
     let quotient = numerator / denominator;
     if !quotient.is_finite() {
-        return Err(Error::InvalidValue {
-            field,
-            detail: format!("{value} overflows to infinity"),
-        });
+        return Err(Invalid::new(
+            DropReason::OutOfRange,
+            Error::InvalidValue {
+                field,
+                detail: format!("{value} overflows to infinity"),
+            },
+        ));
     }
     Ok(Some(quotient))
 }
 
-fn altitude_ref(value: Option<&str>) -> Result<Option<u8>> {
+fn altitude_ref(value: Option<&str>) -> TagValue<u8> {
     let Some(value) = value.map(clean).filter(|v| !v.is_empty()) else {
         return Ok(None);
     };
-    value.parse().map(Some).map_err(|_| Error::InvalidValue {
-        field: "altitude_ref",
-        detail: format!("must be 0, 1, 2 or 3, got {value:?}"),
+    value.parse().map(Some).map_err(|_| {
+        Invalid::new(
+            DropReason::UnknownRef,
+            Error::InvalidValue {
+                field: "altitude_ref",
+                detail: format!("must be 0, 1, 2 or 3, got {value:?}"),
+            },
+        )
     })
 }
 
 /// Read `YYYY-MM-DDThh:mm:ss[.s]` with a zone. A value missing a part gives no
 /// timestamp, with a note; a part out of range is the same error as the IFD path.
-fn stamp(value: Option<&str>) -> Result<Stamp> {
+fn stamp(value: Option<&str>) -> Result<Stamp, Invalid> {
     let Some(value) = value.map(clean).filter(|v| !v.is_empty()) else {
-        return Stamp::new(None, None, 0);
+        return Ok(Stamp::new(None, None, 0)?);
     };
     let Some((date, time, offset)) = date_time_zone(value) else {
         return Ok(Stamp {
@@ -237,7 +249,7 @@ fn stamp(value: Option<&str>) -> Result<Stamp> {
             note: Some(format!("time stamp {value:?} is partial; no timestamp")),
         });
     };
-    Stamp::new(Some(date), Some(time), offset?)
+    Ok(Stamp::new(Some(date), Some(time), offset?)?)
 }
 
 /// The date, time of day and zone of a stamp; `None` when a part is missing, and an

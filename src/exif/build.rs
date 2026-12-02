@@ -20,6 +20,175 @@ const KMH_TO_MPS: f64 = LengthUnit::Kilometer.meters_per_unit() / 3600.0;
 const MPH_TO_MPS: f64 = LengthUnit::Mile.meters_per_unit() / 3600.0;
 const KNOT_TO_MPS: f64 = LengthUnit::NauticalMile.meters_per_unit() / 3600.0;
 
+/// An auxiliary value / Ref pair: the value [`CaptureGeo`] leaves out when the pair
+/// is dropped. Each names the pair by its value tag, so `Altitude` covers both
+/// `GPSAltitude` and `GPSAltitudeRef`, and the [`DropReason`] says which half
+/// failed.
+///
+/// ```
+/// use geocoordinates::exif::{
+///     AuxiliaryTag, AuxiliaryTagPolicy, CaptureGeo, DropReason, ExifGps, ExifOptions,
+/// };
+///
+/// let mut gps = ExifGps::default();
+/// let zero = (0_u32, 1_u32).into();
+/// gps.latitude = Some([(10_u32, 1_u32).into(), zero, zero]);
+/// gps.latitude_ref = Some("N".to_string());
+/// gps.longitude = Some([(20_u32, 1_u32).into(), zero, zero]);
+/// gps.longitude_ref = Some("E".to_string());
+/// gps.track = Some((361_u32, 1_u32).into());
+///
+/// let lenient = ExifOptions::default().with_invalid_auxiliary(AuxiliaryTagPolicy::Drop);
+/// let capture = CaptureGeo::from_exif_with(&gps, lenient)?;
+/// assert_eq!(capture.dropped[0].tag, AuxiliaryTag::Track);
+/// assert_eq!(capture.dropped[0].reason, DropReason::OutOfRange);
+/// # Ok::<(), geocoordinates::Error>(())
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum AuxiliaryTag {
+    /// `GPSAltitude` / `GPSAltitudeRef`: the height of [`CaptureGeo::fix`]'s coordinate.
+    Altitude,
+    /// `GPSHPositioningError`: [`CaptureGeo::fix`]'s accuracy.
+    HPositioningError,
+    /// `GPSDOP`: [`CaptureGeo::dop`].
+    Dop,
+    /// `GPSTimeStamp` (with `GPSDateStamp`): [`CaptureGeo::fix`]'s timestamp.
+    TimeStamp,
+    /// `GPSImgDirection` / `GPSImgDirectionRef`: [`CaptureGeo::direction`].
+    ImgDirection,
+    /// `GPSSpeed` / `GPSSpeedRef`: [`CaptureGeo::speed_mps`].
+    Speed,
+    /// `GPSTrack` / `GPSTrackRef`: [`CaptureGeo::track`].
+    Track,
+}
+
+impl AuxiliaryTag {
+    /// The EXIF tag names a drop note starts with.
+    const fn note_label(self) -> &'static str {
+        match self {
+            Self::Altitude => "GPSAltitude/GPSAltitudeRef",
+            Self::HPositioningError => "GPSHPositioningError",
+            Self::Dop => "GPSDOP",
+            Self::TimeStamp => "GPSTimeStamp",
+            Self::ImgDirection => "GPSImgDirection/GPSImgDirectionRef",
+            Self::Speed => "GPSSpeed/GPSSpeedRef",
+            Self::Track => "GPSTrack/GPSTrackRef",
+        }
+    }
+}
+
+/// Why an [`AuxiliaryTag`] was left out of a [`CaptureGeo`].
+///
+/// Every reason but [`MissingRef`](Self::MissingRef) is an invalid tag, dropped only
+/// under [`AuxiliaryTagPolicy::Drop`]; under [`AuxiliaryTagPolicy::Reject`] the same
+/// tag fails the conversion instead.
+///
+/// ```
+/// use geocoordinates::exif::{AuxiliaryTag, CaptureGeo, DropReason, XmpGps};
+///
+/// let mut gps = XmpGps::default();
+/// gps.latitude = Some("10,0.0N".to_string());
+/// gps.longitude = Some("20,0.0E".to_string());
+/// gps.speed = Some("12".to_string());
+///
+/// // A speed with no unit is left out under either policy.
+/// let capture = CaptureGeo::from_xmp(&gps)?;
+/// assert_eq!(capture.speed_mps, None);
+/// assert_eq!(capture.dropped[0].tag, AuxiliaryTag::Speed);
+/// assert_eq!(capture.dropped[0].reason, DropReason::MissingRef);
+/// # Ok::<(), geocoordinates::Error>(())
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum DropReason {
+    /// An XMP property that does not read as its form: not a number, a rational or a
+    /// time stamp.
+    Unreadable,
+    /// A rational with a zero denominator, such as the `0/0` some devices write for
+    /// an unset tag.
+    ZeroDenominator,
+    /// A negative rational where the tag is a magnitude.
+    Negative,
+    /// A value that reads but is outside the tag's range: a bearing outside
+    /// `[0, 360)`, a time of day past `23:59:59`, a time zone beyond `±23:59`, or a
+    /// rational that overflows.
+    OutOfRange,
+    /// A Ref that names no known unit, north or surface.
+    UnknownRef,
+    /// A `GPSSpeed` with no `GPSSpeedRef`, so its unit is unknown. Left out under
+    /// either [`AuxiliaryTagPolicy`].
+    MissingRef,
+}
+
+/// An auxiliary tag left out of a [`CaptureGeo`], and why: the typed form of the
+/// `fix.source.notes` entry written for it.
+///
+/// `#[non_exhaustive]`: only [`CaptureGeo::from_exif_with`] and
+/// [`CaptureGeo::from_xmp_with`] build one, in [`CaptureGeo::dropped`].
+///
+/// ```
+/// use geocoordinates::exif::{
+///     AuxiliaryTag, AuxiliaryTagPolicy, CaptureGeo, DropReason, ExifGps, ExifOptions,
+/// };
+///
+/// let mut gps = ExifGps::default();
+/// let zero = (0_u32, 1_u32).into();
+/// gps.latitude = Some([(10_u32, 1_u32).into(), zero, zero]);
+/// gps.latitude_ref = Some("N".to_string());
+/// gps.longitude = Some([(20_u32, 1_u32).into(), zero, zero]);
+/// gps.longitude_ref = Some("E".to_string());
+/// gps.altitude = Some((0_u32, 0_u32).into());
+///
+/// // The default policy fails on the `0/0` altitude; `Drop` reports it.
+/// assert!(CaptureGeo::from_exif(&gps).is_err());
+/// let lenient = ExifOptions::default().with_invalid_auxiliary(AuxiliaryTagPolicy::Drop);
+/// let capture = CaptureGeo::from_exif_with(&gps, lenient)?;
+/// let dropped = capture.dropped[0];
+/// assert_eq!((dropped.tag, dropped.reason), (AuxiliaryTag::Altitude, DropReason::ZeroDenominator));
+/// # Ok::<(), geocoordinates::Error>(())
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
+pub struct DroppedTag {
+    /// The value / Ref pair left out.
+    pub tag: AuxiliaryTag,
+    /// Why it was left out.
+    pub reason: DropReason,
+}
+
+/// An auxiliary tag's error, with the [`DropReason`] it is reported under when
+/// [`AuxiliaryTagPolicy::Drop`] drops it.
+pub(super) struct Invalid {
+    pub reason: DropReason,
+    pub error: Error,
+}
+
+impl Invalid {
+    pub(super) const fn new(reason: DropReason, error: Error) -> Self {
+        Self { reason, error }
+    }
+}
+
+/// The reason of an error no site classified: text that does not read is
+/// [`DropReason::Unreadable`], a Ref field (`*_ref`) [`DropReason::UnknownRef`], and
+/// any other value [`DropReason::OutOfRange`]. A zero denominator or a negative
+/// rational is classified where it is found, by [`Invalid::new`].
+impl From<Error> for Invalid {
+    fn from(error: Error) -> Self {
+        let reason = match &error {
+            Error::Parse { .. } => DropReason::Unreadable,
+            Error::InvalidValue { field, .. } if field.ends_with("_ref") => DropReason::UnknownRef,
+            _ => DropReason::OutOfRange,
+        };
+        Self { reason, error }
+    }
+}
+
+/// An auxiliary tag's value, absent, or the reason it is invalid.
+pub(super) type TagValue<T> = std::result::Result<Option<T>, Invalid>;
+
 /// Tag values with their numbers already read, from either path. An auxiliary tag
 /// that failed to read keeps its error, for [`Tags::build`] to apply the
 /// [`AuxiliaryTagPolicy`] to.
@@ -29,17 +198,17 @@ pub(super) struct Tags<'a> {
     pub latitude_ref: Option<&'a str>,
     pub longitude: [f64; 3],
     pub longitude_ref: Option<&'a str>,
-    pub altitude: Result<Option<f64>>,
-    pub altitude_ref: Result<Option<u8>>,
+    pub altitude: TagValue<f64>,
+    pub altitude_ref: TagValue<u8>,
     pub map_datum: Option<&'a str>,
-    pub h_positioning_error: Result<Option<f64>>,
-    pub dop: Result<Option<f64>>,
-    pub stamp: Result<Stamp>,
-    pub img_direction: Result<Option<f64>>,
+    pub h_positioning_error: TagValue<f64>,
+    pub dop: TagValue<f64>,
+    pub stamp: std::result::Result<Stamp, Invalid>,
+    pub img_direction: TagValue<f64>,
     pub img_direction_ref: Option<&'a str>,
-    pub speed: Result<Option<f64>>,
+    pub speed: TagValue<f64>,
     pub speed_ref: Option<&'a str>,
-    pub track: Result<Option<f64>>,
+    pub track: TagValue<f64>,
     pub track_ref: Option<&'a str>,
 }
 
@@ -86,45 +255,46 @@ impl Tags<'_> {
         let mut auxiliary = Auxiliary {
             policy: options.invalid_auxiliary,
             notes: Vec::new(),
+            dropped: Vec::new(),
         };
         let altitude_ref = self.altitude_ref;
         let with_height = self.altitude.and_then(|meters| {
-            height(meters, altitude_ref?)?
+            Ok(height(meters, altitude_ref?)?
                 .map(|height| coord.with_height(height))
-                .transpose()
+                .transpose()?)
         });
-        if let Some(with_height) = auxiliary.keep("GPSAltitude/GPSAltitudeRef", with_height)? {
+        if let Some(with_height) = auxiliary.keep(AuxiliaryTag::Altitude, with_height)? {
             coord = with_height;
         }
         let accuracy = self.h_positioning_error.and_then(|error| {
-            error
+            Ok(error
                 .map(|e| Accuracy::new(AccuracyKind::Bound, Some(Length::from_meters(e)), None))
-                .transpose()
+                .transpose()?)
         });
-        let accuracy = auxiliary.keep("GPSHPositioningError", accuracy)?;
-        let dop = auxiliary.keep("GPSDOP", self.dop)?;
-        let stamp = auxiliary.keep("GPSTimeStamp", self.stamp.map(Some))?;
+        let accuracy = auxiliary.keep(AuxiliaryTag::HPositioningError, accuracy)?;
+        let dop = auxiliary.keep(AuxiliaryTag::Dop, self.dop)?;
+        let stamp = auxiliary.keep(AuxiliaryTag::TimeStamp, self.stamp.map(Some))?;
         let speed_ref = self.speed_ref;
         let speed = self.speed.and_then(|speed| {
             let factor = present(speed_ref).map(speed_factor).transpose()?;
             Ok(Some((speed, factor)))
         });
-        let speed = auxiliary.keep("GPSSpeed/GPSSpeedRef", speed)?;
+        let speed = auxiliary.keep(AuxiliaryTag::Speed, speed)?;
         let img_direction_ref = self.img_direction_ref;
         let direction = self.img_direction.and_then(|degrees| {
-            bearing(
+            Ok(bearing(
                 degrees,
                 img_direction_ref,
                 "img_direction",
                 "img_direction_ref",
-            )
+            )?)
         });
-        let direction = auxiliary.keep("GPSImgDirection/GPSImgDirectionRef", direction)?;
+        let direction = auxiliary.keep(AuxiliaryTag::ImgDirection, direction)?;
         let track_ref = self.track_ref;
         let track = self
             .track
-            .and_then(|degrees| bearing(degrees, track_ref, "track", "track_ref"));
-        let track = auxiliary.keep("GPSTrack/GPSTrackRef", track)?;
+            .and_then(|degrees| Ok(bearing(degrees, track_ref, "track", "track_ref")?));
+        let track = auxiliary.keep(AuxiliaryTag::Track, track)?;
 
         let (time, stamp_note) = stamp.map_or((None, None), |stamp| (stamp.time, stamp.note));
         source.notes.extend(stamp_note);
@@ -134,6 +304,10 @@ impl Tags<'_> {
                 source
                     .notes
                     .push("GPSSpeed has no GPSSpeedRef, so its unit is unknown; dropped".into());
+                auxiliary.dropped.push(DroppedTag {
+                    tag: AuxiliaryTag::Speed,
+                    reason: DropReason::MissingRef,
+                });
                 None
             }
             Some((None, _)) | None => None,
@@ -151,26 +325,31 @@ impl Tags<'_> {
             speed_mps,
             track,
             dop,
+            dropped: auxiliary.dropped,
         })
     }
 }
 
-/// The [`AuxiliaryTagPolicy`] in force, and a note for each tag it dropped.
+/// The [`AuxiliaryTagPolicy`] in force, and a note and a [`DroppedTag`] for each tag
+/// left out.
 struct Auxiliary {
     policy: AuxiliaryTagPolicy,
     notes: Vec<String>,
+    dropped: Vec<DroppedTag>,
 }
 
 impl Auxiliary {
     /// An auxiliary tag's value. An invalid one is its error under
-    /// [`AuxiliaryTagPolicy::Reject`], and `None` with a note naming `tags` under
-    /// [`AuxiliaryTagPolicy::Drop`].
-    fn keep<T>(&mut self, tags: &str, value: Result<Option<T>>) -> Result<Option<T>> {
+    /// [`AuxiliaryTagPolicy::Reject`], and under [`AuxiliaryTagPolicy::Drop`] `None`,
+    /// with a note naming the tag and a [`DroppedTag`] recording it.
+    fn keep<T>(&mut self, tag: AuxiliaryTag, value: TagValue<T>) -> Result<Option<T>> {
         match (value, self.policy) {
             (Ok(value), _) => Ok(value),
-            (Err(error), AuxiliaryTagPolicy::Reject) => Err(error),
-            (Err(error), AuxiliaryTagPolicy::Drop) => {
+            (Err(invalid), AuxiliaryTagPolicy::Reject) => Err(invalid.error),
+            (Err(Invalid { reason, error }), AuxiliaryTagPolicy::Drop) => {
+                let tags = tag.note_label();
                 self.notes.push(format!("{tags} invalid, dropped: {error}"));
+                self.dropped.push(DroppedTag { tag, reason });
                 Ok(None)
             }
         }

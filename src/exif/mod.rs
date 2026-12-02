@@ -54,6 +54,7 @@ mod xmp_tests;
 use crate::fix::Fix;
 use crate::{Error, ParseErrorKind, Result};
 
+pub use self::build::{AuxiliaryTag, DropReason, DroppedTag};
 pub use self::xmp::XmpGps;
 
 /// One EXIF rational exactly as stored: `RATIONAL` (`u32 / u32`) or `SRATIONAL`
@@ -98,23 +99,29 @@ impl ExifRational {
     }
 
     /// The value as `f64`, rejecting a zero denominator or a negative value.
-    fn value(self, field: &'static str) -> Result<f64> {
+    fn value(self, field: &'static str) -> Result<f64, build::Invalid> {
         let (numerator, denominator) = match self {
             Self::Unsigned(n, d) => (f64::from(n), f64::from(d)),
             Self::Signed(n, d) => (f64::from(n), f64::from(d)),
         };
         if denominator == 0.0 {
-            return Err(Error::InvalidValue {
-                field,
-                detail: format!("zero denominator in {numerator}/0"),
-            });
+            return Err(build::Invalid::new(
+                DropReason::ZeroDenominator,
+                Error::InvalidValue {
+                    field,
+                    detail: format!("zero denominator in {numerator}/0"),
+                },
+            ));
         }
         let value = numerator / denominator;
         if value < 0.0 {
-            return Err(Error::InvalidValue {
-                field,
-                detail: format!("must be nonnegative, got {numerator}/{denominator}"),
-            });
+            return Err(build::Invalid::new(
+                DropReason::Negative,
+                Error::InvalidValue {
+                    field,
+                    detail: format!("must be nonnegative, got {numerator}/{denominator}"),
+                },
+            ));
         }
         Ok(value)
     }
@@ -335,7 +342,8 @@ pub enum AuxiliaryTagPolicy {
     #[default]
     Reject,
     /// Omit the invalid tag, and the other half of its value / Ref pair, from the
-    /// result, keep the position, and record why in one `fix.source.notes` entry.
+    /// result, keep the position, and record why: as a [`DroppedTag`] in
+    /// [`CaptureGeo::dropped`], and in one `fix.source.notes` entry.
     Drop,
 }
 
@@ -439,12 +447,20 @@ pub struct CaptureGeo {
     /// The direction the camera faced (`GPSImgDirection`).
     pub direction: Option<NorthBearing>,
     /// Ground speed in meters per second (`GPSSpeed`). `None` when `GPSSpeedRef` is
-    /// absent, since the unit is then unknown; `fix.source.notes` says so.
+    /// absent, since the unit is then unknown; [`dropped`](Self::dropped) and
+    /// `fix.source.notes` say so.
     pub speed_mps: Option<f64>,
     /// The direction of travel (`GPSTrack`).
     pub track: Option<NorthBearing>,
     /// The dilution of precision (`GPSDOP`), unitless.
     pub dop: Option<f64>,
+    /// Each auxiliary tag left out of the result, and why, in tag order: under
+    /// [`AuxiliaryTagPolicy::Drop`] every invalid one, and under either policy a
+    /// `GPSSpeed` with no `GPSSpeedRef`. Each also has a `fix.source.notes` entry,
+    /// which is prose for a human; match on this instead. Empty when nothing was
+    /// left out, and absent from serialized input that predates it.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub dropped: Vec<DroppedTag>,
 }
 
 impl CaptureGeo {
@@ -484,8 +500,9 @@ impl CaptureGeo {
     /// - **Auxiliary tags:** an invalid one fails the conversion under
     ///   [`AuxiliaryTagPolicy::Reject`], the default. Under
     ///   [`AuxiliaryTagPolicy::Drop`] it is left out of the result together with the
-    ///   other half of its value / Ref pair, one `fix.source.notes` entry names the
-    ///   tag and the error, and the position is kept.
+    ///   other half of its value / Ref pair, the position is kept, one
+    ///   [`DroppedTag`] in [`CaptureGeo::dropped`] names the pair and the
+    ///   [`DropReason`], and one `fix.source.notes` entry names the tag and the error.
     ///
     /// [`Height::Orthometric`]: crate::Height::Orthometric
     /// [`Height::Ellipsoidal`]: crate::Height::Ellipsoidal
@@ -508,7 +525,8 @@ impl CaptureGeo {
     /// ```
     /// use geocoordinates::Error;
     /// use geocoordinates::exif::{
-    ///     AuxiliaryTagPolicy, CaptureGeo, ExifGps, ExifOptions, NullIslandPolicy,
+    ///     AuxiliaryTag, AuxiliaryTagPolicy, CaptureGeo, DropReason, ExifGps, ExifOptions,
+    ///     NullIslandPolicy,
     /// };
     ///
     /// let mut gps = ExifGps::default();
@@ -538,6 +556,8 @@ impl CaptureGeo {
     /// let lenient = ExifOptions::default().with_invalid_auxiliary(AuxiliaryTagPolicy::Drop);
     /// let capture = CaptureGeo::from_exif_with(&gps, lenient)?;
     /// assert_eq!(capture.fix.coord.height(), None);
+    /// assert_eq!(capture.dropped[0].tag, AuxiliaryTag::Altitude);
+    /// assert_eq!(capture.dropped[0].reason, DropReason::ZeroDenominator);
     /// assert!(capture.fix.source.is_some_and(|s| s.notes.iter().any(|n| n.contains("GPSAltitude"))));
     /// # Ok::<(), Error>(())
     /// ```
@@ -560,9 +580,9 @@ impl CaptureGeo {
                 render(longitude),
                 gps.longitude_ref.as_deref().map_or("", build::clean),
             ),
-            latitude: triple(latitude, "latitude")?,
+            latitude: triple(latitude, "latitude").map_err(|invalid| invalid.error)?,
             latitude_ref: gps.latitude_ref.as_deref(),
-            longitude: triple(longitude, "longitude")?,
+            longitude: triple(longitude, "longitude").map_err(|invalid| invalid.error)?,
             longitude_ref: gps.longitude_ref.as_deref(),
             altitude: single(gps.altitude, "altitude"),
             altitude_ref: Ok(gps.altitude_ref),
@@ -573,7 +593,7 @@ impl CaptureGeo {
                 .time_stamp
                 .map(|time| triple(time, "time_stamp"))
                 .transpose()
-                .and_then(|time| build::Stamp::new(gps.date_stamp.as_deref(), time, 0)),
+                .and_then(|time| Ok(build::Stamp::new(gps.date_stamp.as_deref(), time, 0)?)),
             img_direction: single(gps.img_direction, "img_direction"),
             img_direction_ref: gps.img_direction_ref.as_deref(),
             speed: single(gps.speed, "speed"),
@@ -593,7 +613,7 @@ fn no_fix(detail: &str) -> Error {
     }
 }
 
-fn triple(values: [ExifRational; 3], field: &'static str) -> Result<[f64; 3]> {
+fn triple(values: [ExifRational; 3], field: &'static str) -> Result<[f64; 3], build::Invalid> {
     Ok([
         values[0].value(field)?,
         values[1].value(field)?,
@@ -603,7 +623,7 @@ fn triple(values: [ExifRational; 3], field: &'static str) -> Result<[f64; 3]> {
 
 /// An optional rational's value; an error is left for [`build::Tags::build`] to
 /// apply the [`AuxiliaryTagPolicy`] to.
-fn single(value: Option<ExifRational>, field: &'static str) -> Result<Option<f64>> {
+fn single(value: Option<ExifRational>, field: &'static str) -> build::TagValue<f64> {
     value.map(|r| r.value(field)).transpose()
 }
 
