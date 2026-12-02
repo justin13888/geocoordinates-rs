@@ -88,6 +88,48 @@ fn the_widening_matches_the_documented_estimate() {
     }
 }
 
+/// The span the widening is measured over is `|H| + 110 m + |d|`, with `d`
+/// the source ellipsoid's WGS-84 height from a classic datum and 0 from
+/// WGS-84, whose ellipsoid the geoid undulation bound is stated against.
+#[test]
+fn the_span_counts_the_source_ellipsoid_separation_only_off_wgs84() {
+    let forward = DatumTransform::catalog_to_wgs84(Crs::Tokyo).unwrap();
+    let accuracy = forward.accuracy().unwrap().meters();
+    let h = 40.0;
+    // The horizontal distance `dt` puts between height 0 and `±span`.
+    let effect = |dt: DatumTransform, start: Coordinate, span: f64| {
+        let shift = |z| {
+            dt.apply(start.with_height(Height::Ellipsoidal(z)).unwrap())
+                .unwrap()
+        };
+        let ground = shift(0.0);
+        let far = |z| geodesic_distance(ground, shift(z)).unwrap().meters();
+        (far(span).max(far(-span)), ground)
+    };
+    let (_, surface) = effect(forward, tokyo(), 0.0);
+    let Some(Height::Ellipsoidal(d)) = surface.height() else {
+        panic!("a 3-D shift keeps its height")
+    };
+    assert!(d.abs() > 1.0, "{d}");
+    let wgs = Coordinate::new(surface.lat(), surface.lon(), Crs::Wgs84).unwrap();
+    for (start, to, dt, span) in [
+        (tokyo(), Crs::Wgs84, forward, h + 110.0 + d.abs()),
+        (wgs, Crs::Tokyo, forward.inverse_first_order(), h + 110.0),
+    ] {
+        let r = start
+            .with_height(Height::Orthometric(h))
+            .unwrap()
+            .try_to_crs(to)
+            .unwrap();
+        let (expected, _) = effect(dt, start, span);
+        let widening = r.max_error().meters() - accuracy;
+        assert!(
+            (widening - expected).abs() < 1e-9,
+            "{to:?}: {widening} vs {expected}"
+        );
+    }
+}
+
 /// An absurd orthometric height still converts: its horizontal position is
 /// the 2-D one, and the bound saturates near the antipodal distance rather
 /// than claiming a precision the omitted height cannot support.
