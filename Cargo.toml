@@ -5,10 +5,10 @@ edition = "2024"
 rust-version = "1.85"
 description = "Low-level geospatial coordinate primitives: China datums (GCJ-02/BD-09), angle encodings, coordinate parsing/formatting, and geodesy utilities."
 authors = ["Justin Chung"]
-# The code is MIT OR Apache-2.0. The package also carries the GeoNames-derived
-# gazetteer `reverse-bundled` compiles in, which is CC BY 4.0, so the package as
-# published is under both (see README.md#license).
-license = "(MIT OR Apache-2.0) AND CC-BY-4.0"
+# The GeoNames-derived gazetteer `reverse-bundled` compiles in is CC BY 4.0 and
+# ships in its own crate, `geocoordinates-geonames`, so this package holds no
+# CC BY data and its licence is the code's (see README.md#license).
+license = "MIT OR Apache-2.0"
 repository = "https://github.com/justin13888/geocoordinates-rs"
 readme = "README.md"
 keywords = ["gis", "geo", "coordinates", "gcj02", "geodesy"]
@@ -17,12 +17,12 @@ categories = ["science::geo", "mathematics", "parser-implementations"]
 # package at the repo root) stays out of the published crate without anyone having
 # to remember an exclude entry. Cargo adds Cargo.toml and Cargo.lock itself. The
 # flagship example is left out too: it needs every feature and is CI's concern, so
-# `cargo package` drops its target with a warning. The bundled gazetteer is listed
-# by name, since `reverse-bundled` compiles it in; the doctests' small fixture is
-# not, so the published crate's doctests are not runnable (docs.rs never runs them).
+# `cargo package` drops its target with a warning. No data file is listed: the
+# gazetteer `reverse-bundled` compiles in is the `geocoordinates-geonames` crate,
+# and the doctests' small fixture is left out, so the published crate's doctests
+# are not runnable (docs.rs never runs them).
 include = [
     "/src/**/*.rs",
-    "/src/reverse/data/geonames-cities1000.gaz",
     "/LICENSE-APACHE",
     "/LICENSE-MIT",
     "/README.md",
@@ -53,7 +53,11 @@ h3 = "1.94"
 # `cargo build/test/clippy/llvm-cov` scoped to this crate only, so the FFI crate
 # (built explicitly via `-p geocoordinates-ffi`) never perturbs core CI/coverage.
 [workspace]
-members = ["crates/geocoordinates-ffi", "crates/geocoordinates-gazetteer"]
+members = [
+    "crates/geocoordinates-ffi",
+    "crates/geocoordinates-gazetteer",
+    "crates/geocoordinates-geonames",
+]
 default-members = ["."]
 resolver = "3"
 
@@ -99,6 +103,12 @@ kml = { version = "0.13", optional = true, default-features = false }
 # Discrete global grid indexing (feature-gated — see [features]).
 h3o = { version = "0.10", optional = true }
 s2 = { version = "0.0.13", optional = true, default-features = false }
+
+# The GeoNames gazetteer `reverse-bundled` compiles in (feature-gated — see
+# [features]), a crate of its own because the data is CC BY 4.0. It ships the
+# workspace version: release-plz rewrites this requirement when it bumps that
+# version, and `mise run version-check` fails when the two differ.
+geocoordinates-geonames = { version = "0.14.2", path = "crates/geocoordinates-geonames", optional = true }
 
 [dev-dependencies]
 proptest = { version = "1.11.0", default-features = false, features = ["std"] }
@@ -146,10 +156,11 @@ cluster = ["index"]
 #
 # Offline reverse geocoding: the `ReverseGeocoder` trait and a GeoNames `Gazetteer`
 # loaded from a validated binary file. No external dep; it builds on `index`.
-# `reverse-bundled` compiles in GeoNames cities1000 (CC BY 4.0): about 6.0 MB in the
-# binary, 3.6 MB gzip-compressed in the published crate.
+# `reverse-bundled` compiles in GeoNames cities1000 from the `geocoordinates-geonames`
+# crate, whose CC BY 4.0 licence then applies to the build: about 6.0 MB in the
+# binary, 3.6 MB gzip-compressed in that crate's download.
 reverse = ["index"]
-reverse-bundled = ["reverse"]
+reverse-bundled = ["reverse", "dep:geocoordinates-geonames"]
 #
 # Map-view math: Web Mercator, XYZ tiles and quadkeys, camera fitting, the clusters
 # in view, and the GCJ-02 shift China's basemaps need. No external dep; it builds on

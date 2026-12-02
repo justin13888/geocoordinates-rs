@@ -1,0 +1,38 @@
+[package]
+name = "geocoordinates-geonames"
+version.workspace = true
+edition = "2024"
+# The core crate's MSRV: `geocoordinates`' `reverse-bundled` feature depends on
+# this crate, and `mise run msrv` builds that feature on that toolchain.
+rust-version = "1.85"
+description = "The GeoNames cities1000 gazetteer that geocoordinates' `reverse-bundled` feature compiles in (CC BY 4.0 data)."
+authors = ["Justin Chung"]
+# The data is derived from GeoNames, which is CC BY 4.0, and so is everything this
+# crate ships: it holds the data, its attribution, and no code of substance. Its
+# own split from `geocoordinates` keeps that crate `MIT OR Apache-2.0` for every
+# consumer that does not enable `reverse-bundled`.
+license = "CC-BY-4.0"
+repository = "https://github.com/justin13888/geocoordinates-rs"
+readme = "README.md"
+keywords = ["geonames", "gazetteer", "reverse-geocoding", "geo"]
+categories = ["science::geo"]
+# An allow-list, as in the core crate: the data file, its pinned digest, the
+# licence text, and the attribution travel with every published copy.
+include = [
+    "/src/**/*.rs",
+    "/data/geonames-cities1000.gaz",
+    "/data/geonames-cities1000.gaz.sha256",
+    "/LICENSE",
+    "/README.md",
+]
+
+# No dependencies: it is bytes and the credit line they need.
+[dependencies]
+
+[dev-dependencies]
+# The writer of the format and the source of the attribution text it stamps into
+# every file. Path-only, so `cargo publish` drops it.
+geocoordinates-gazetteer = { path = "../geocoordinates-gazetteer" }
+
+[lints.rust]
+missing_docs = "warn"

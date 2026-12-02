@@ -45,6 +45,8 @@ fn the_bundled_data_states_its_source_and_licence() {
         g.attribution(),
         geocoordinates_gazetteer::GEONAMES_ATTRIBUTION
     );
+    // The data crate's own credit line is the one its file carries.
+    assert_eq!(g.attribution(), geocoordinates_geonames::ATTRIBUTION);
     assert!(g.languages().is_empty());
 }
 
