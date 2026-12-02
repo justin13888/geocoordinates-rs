@@ -206,14 +206,15 @@ mise run check   # fmt-check + clippy + tests
 | `mise run ffi-check`        | Clippy on the FFI crate (the mirror gates every release)             |
 | `mise run ffi-test`         | Tests for the FFI crate (`mise run test` covers only the core crate) |
 | `mise run version-check`    | Every crate and binding manifest ships the workspace version (`mise run version-sync` fixes npm) |
-| `mise run scripts-test`     | Fixture tests for `scripts/check_public_paths.py`, `scripts/mutants_baseline.py`, and the `file-length-check`, `coverage-ratchet`, `version-check` and `mutants-anchor-check` tasks |
+| `mise run scripts-test`     | Fixture tests for `scripts/check_public_paths.py`, `scripts/mutants_baseline.py`, and the `file-length-check`, `coverage-ratchet`, `version-check`, `geonames-check` and `mutants-anchor-check` tasks |
 | `mise run doc`              | Rustdoc build (CI denies its warnings)                               |
 | `mise run public-api-check` | Every public item has one path besides any prelude entry, no fewer items than the floor in `scripts/check_public_paths.py`, and the surface matches the snapshots in `public-api/` (pinned nightly rustdoc JSON, `cargo-public-api`) |
 | `mise run features`         | Library check with no features and each feature alone (cargo-hack); tests with no features |
 | `mise run index-test`       | Tests and doctests for the `index` feature alone; compiles its benchmark |
 | `mise run exif-test`        | Tests and doctests for the `exif` feature alone                      |
 | `mise run cluster-test`     | Tests and doctests for the `cluster` feature alone; compiles its benchmark |
-| `mise run reverse-test`     | Tests and doctests for `reverse` and `reverse-bundled` alone and for the gazetteer build tool; compiles the benchmark |
+| `mise run reverse-test`     | Tests and doctests for `reverse` and `reverse-bundled` alone, for the gazetteer build tool, and for the `geocoordinates-geonames` data crate; compiles the benchmark |
+| `mise run geonames-check`   | The `geocoordinates-geonames` data file matches the SHA-256 pinned beside it when it was generated |
 | `mise run map-test`         | Tests and doctests for the `map` feature alone, and with `geojson` for its layers |
 | `mise run geotag-test`      | Tests and doctests for the `geotag` feature alone, and with `gpx` for its golden track |
 | `mise run privacy-test`     | Tests and doctests for the `privacy` feature alone, and with `h3`, `s2` and `serde` |
@@ -272,7 +273,7 @@ Set `HK=0` to skip hooks for a single git invocation.
 
 GitHub Actions runs these workflows:
 
-- **CI** (pushes to `master` and pull requests): format check, a check that every manifest ships the workspace version, the gate scripts' fixture tests, file-length check, Clippy, tests, a feature matrix that checks the library with no features and with each feature alone and then tests it with no features, a per-feature test job for each of `index`, `exif`, `cluster`, `reverse` / `reverse-bundled`, `map`, `geotag` and `privacy`, the MSRV build, a rustdoc build with warnings denied, a check that every public item has one canonical path and that the surface matches the `public-api/` snapshots, and a coverage report that fails under the line-coverage floor, whose ratchet lets it only rise; on pull requests only, mutation tests on the changed lines and a lint of the commit messages against [Conventional Commits](https://www.conventionalcommits.org) (via `convco`).
+- **CI** (pushes to `master` and pull requests): format check, a check that every manifest ships the workspace version, the gate scripts' fixture tests, file-length check, Clippy, tests, a feature matrix that checks the library with no features and with each feature alone and then tests it with no features, a per-feature test job for each of `index`, `exif`, `cluster`, `reverse` / `reverse-bundled` (which also holds the bundled gazetteer to its pinned SHA-256), `map`, `geotag` and `privacy`, the MSRV build, a rustdoc build with warnings denied, a check that every public item has one canonical path and that the surface matches the `public-api/` snapshots, and a coverage report that fails under the line-coverage floor, whose ratchet lets it only rise; on pull requests only, mutation tests on the changed lines and a lint of the commit messages against [Conventional Commits](https://www.conventionalcommits.org) (via `convco`).
 - **FFI** (pushes to `master` and pull requests): Clippy and the Rust tests on the FFI crate, the bindings `cdylib` build, Python/Kotlin/Swift binding generation, a check that the committed Swift bindings are current, a WASM/TypeScript build with Node tests against the built wasm, the Python smoke test, JVM (Kotlin and Java) tests, and a Swift package build plus `swift test` on macOS.
 - **Full-tree mutation tests** (weekly, and on demand): mutates the whole tree and reports survivors without gating anything.
 - **Release dry runs**: each binding release workflow also runs as a non-publishing dry run on pull requests that touch its pipeline and weekly (see [PUBLISHING.md](https://github.com/justin13888/geocoordinates-rs/blob/master/PUBLISHING.md)).
@@ -310,20 +311,27 @@ mise run coverage-ratchet
 
 Licensed under either of [MIT](https://github.com/justin13888/geocoordinates-rs/blob/master/LICENSE-MIT) or [Apache-2.0](https://github.com/justin13888/geocoordinates-rs/blob/master/LICENSE-APACHE) at your option.
 
-The gazetteer data the `reverse-bundled` feature compiles in
-(`src/reverse/data/geonames-cities1000.gaz`), and any gazetteer file built with
+The `geocoordinates` crate holds code only, so `MIT OR Apache-2.0` is all a build
+takes on unless it enables `reverse-bundled`.
+
+The gazetteer data `reverse-bundled` compiles in ships in a separate crate,
+[`geocoordinates-geonames`](https://github.com/justin13888/geocoordinates-rs/blob/master/crates/geocoordinates-geonames),
+which only that feature adds. It, and any gazetteer file built with
 `geocoordinates-gazetteer`, is derived from [GeoNames](https://www.geonames.org/) and
-licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), not the
-code's licence. An application that shows places from it must credit GeoNames;
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (SPDX
+`CC-BY-4.0`), not the code's licence; that crate carries the licence text and the
+attribution. An application that shows places from it must credit GeoNames;
 `Gazetteer::attribution` returns the credit line to ship.
 
 To regenerate the bundled file, download `cities1000.zip` (unzipped to
 `cities1000.txt`), `admin1CodesASCII.txt` and `admin2Codes.txt` from the
 [GeoNames dump](https://download.geonames.org/export/dump/) and run, with the
-dump's date as `--source-date`:
+dump's date as `--source-date`, then pin the new file's SHA-256 for
+`mise run geonames-check`:
 
 ```bash
 cargo run -p geocoordinates-gazetteer -- --cities cities1000.txt \
     --admin1 admin1CodesASCII.txt --admin2 admin2Codes.txt \
-    --source-date YYYY-MM-DD --out src/reverse/data/geonames-cities1000.gaz
+    --source-date YYYY-MM-DD --out crates/geocoordinates-geonames/data/geonames-cities1000.gaz
+(cd crates/geocoordinates-geonames && sha256sum data/geonames-cities1000.gaz > data/geonames-cities1000.gaz.sha256)
 ```

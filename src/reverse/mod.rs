@@ -49,7 +49,9 @@
 //! gzip-compressed.
 //!
 //! GeoNames data is licensed under
-//! [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). An application that
+//! [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the bundled copy
+//! ships in its own crate, `geocoordinates-geonames`, which only `reverse-bundled`
+//! adds; this crate stays `MIT OR Apache-2.0`. An application that
 //! shows places from it must credit GeoNames; [`Gazetteer::attribution`] returns
 //! the credit line each file carries, and the bundled one reads:
 //!

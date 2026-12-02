@@ -7,6 +7,7 @@ Each test reads a task's `run` script straight from `.mise.toml`, fills in its
 only the fixture files, so the script under test is the one the gate runs. Run through `mise run scripts-test`.
 """
 
+import hashlib
 import os
 import pathlib
 import re
@@ -156,17 +157,26 @@ class CoverageRatchet(GateTask):
 GRADLE_READS_CARGO = 'version = (findProperty("releaseVersion") as String?) ?: workspaceVersion\n'
 
 
+def root_manifest(geonames_version):
+    return (
+        '[workspace.package]\nversion = "1.2.3"\n\n'
+        '[package]\nname = "a"\nversion.workspace = true\n\n'
+        "[dependencies]\n"
+        f'geocoordinates-geonames = {{ version = "{geonames_version}", path = "g", optional = true }}\n'
+    )
+
+
 class VersionCheck(GateTask):
     def setUp(self):
         super().setUp()
-        self.write(
-            "Cargo.toml",
-            '[workspace.package]\nversion = "1.2.3"\n\n'
-            "[package]\nname = \"a\"\nversion.workspace = true\n",
-        )
+        self.write("Cargo.toml", root_manifest("1.2.3"))
         self.write(
             "crates/geocoordinates-ffi/Cargo.toml",
             '[package]\nname = "b"\nversion.workspace = true\n',
+        )
+        self.write(
+            "crates/geocoordinates-geonames/Cargo.toml",
+            '[package]\nname = "d"\nversion.workspace = true\n',
         )
         web = "crates/geocoordinates-ffi/web"
         self.write(f"{web}/package.json", '{"version": "1.2.3"}\n')
@@ -201,6 +211,66 @@ class VersionCheck(GateTask):
     def test_plugin_version_is_not_the_project_version(self):
         self.gradle('plugins {\n    kotlin("jvm") version "2.1.0"\n}\n' + GRADLE_READS_CARGO)
         self.assertPasses(self.run_task("version-check", "HEAD"))
+
+    def test_data_crate_with_a_literal_version_fails(self):
+        self.gradle(GRADLE_READS_CARGO)
+        self.write(
+            "crates/geocoordinates-geonames/Cargo.toml",
+            '[package]\nname = "d"\nversion = "1.2.3"\n',
+        )
+        result = self.run_task("version-check", "HEAD")
+        self.assertFails(result)
+        self.assertIn("geocoordinates-geonames/Cargo.toml", result.stderr)
+
+    def test_stale_data_crate_requirement_fails(self):
+        self.gradle(GRADLE_READS_CARGO)
+        self.write("Cargo.toml", root_manifest("1.2.2"))
+        result = self.run_task("version-check", "HEAD")
+        self.assertFails(result)
+        self.assertIn("geocoordinates-geonames requires '1.2.2'", result.stderr)
+
+
+DIGEST_NAME = "data/geonames-cities1000.gaz"
+
+
+class GeonamesCheck(GateTask):
+    DATA = b"GCGZ\x01\x00fixture bytes"
+
+    def setUp(self):
+        super().setUp()
+        self.crate = self.repo / "crates/geocoordinates-geonames"
+        (self.crate / "data").mkdir(parents=True)
+        (self.crate / DIGEST_NAME).write_bytes(self.DATA)
+
+    def pin(self, digest, name=DIGEST_NAME):
+        self.write(f"crates/geocoordinates-geonames/{DIGEST_NAME}.sha256", f"{digest}  {name}\n")
+
+    def test_matching_digest_passes(self):
+        self.pin(hashlib.sha256(self.DATA).hexdigest())
+        self.assertPasses(self.run_task("geonames-check", "HEAD"))
+
+    def test_binary_mode_marker_passes(self):
+        self.pin(hashlib.sha256(self.DATA).hexdigest(), "*" + DIGEST_NAME)
+        self.assertPasses(self.run_task("geonames-check", "HEAD"))
+
+    def test_changed_bytes_fail(self):
+        self.pin(hashlib.sha256(self.DATA).hexdigest())
+        (self.crate / DIGEST_NAME).write_bytes(self.DATA + b"\x00")
+        result = self.run_task("geonames-check", "HEAD")
+        self.assertFails(result)
+        self.assertIn("not the pinned", result.stderr)
+
+    def test_pin_naming_another_file_fails(self):
+        self.pin(hashlib.sha256(self.DATA).hexdigest(), "data/other.gaz")
+        self.assertFails(self.run_task("geonames-check", "HEAD"))
+
+    def test_missing_pin_fails(self):
+        self.assertFails(self.run_task("geonames-check", "HEAD"))
+
+    def test_missing_data_fails(self):
+        self.pin(hashlib.sha256(self.DATA).hexdigest())
+        (self.crate / DIGEST_NAME).unlink()
+        self.assertFails(self.run_task("geonames-check", "HEAD"))
 
 
 # A stand-in for `cargo` on PATH: it prints the listing file the test wrote,

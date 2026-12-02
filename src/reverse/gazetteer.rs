@@ -129,7 +129,9 @@ impl Gazetteer {
 
     /// The gazetteer compiled in under the `reverse-bundled` feature: GeoNames
     /// `cities1000` (places of 1,000 or more people and administrative seats), with
-    /// no localized names.
+    /// no localized names. The data comes from the `geocoordinates-geonames` crate,
+    /// which the feature adds; it is CC BY 4.0, so a build that enables the feature
+    /// carries that licence too.
     ///
     /// Each call decodes the data and builds the index again, which takes tens of
     /// milliseconds, so call it once and keep the result. Ship
@@ -352,6 +354,7 @@ impl ReverseGeocoder for Gazetteer {
     }
 }
 
-/// The bundled `cities1000` gazetteer.
+/// The bundled `cities1000` gazetteer, from the CC BY 4.0 `geocoordinates-geonames`
+/// crate.
 #[cfg(feature = "reverse-bundled")]
-static BUNDLED: &[u8] = include_bytes!("data/geonames-cities1000.gaz");
+static BUNDLED: &[u8] = geocoordinates_geonames::CITIES1000;

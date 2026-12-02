@@ -387,6 +387,7 @@ name = "geocoordinates"
 version = "0.14.2"
 dependencies = [
  "geocoordinates-gazetteer",
+ "geocoordinates-geonames",
  "geographiclib-rs",
  "geojson",
  "gpx",
@@ -414,6 +415,13 @@ dependencies = [
 [[package]]
 name = "geocoordinates-gazetteer"
 version = "0.14.2"
+
+[[package]]
+name = "geocoordinates-geonames"
+version = "0.14.2"
+dependencies = [
+ "geocoordinates-gazetteer",
+]
 
 [[package]]
 name = "geographiclib-rs"

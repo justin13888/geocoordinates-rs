@@ -150,16 +150,23 @@ run = [
 
 # The per-feature jobs for `reverse` and `reverse-bundled`: each one's tests and
 # doctests with no sibling feature beyond the `index` it builds on, the build
-# tool's own tests (its writer is the format the loader reads), and the benchmark
-# target compiled.
+# tool's own tests (its writer is the format the loader reads), the bundled data
+# crate's, and the benchmark target compiled.
 [tasks.reverse-test]
 description = "Test the reverse and reverse-bundled features alone and compile their benchmark"
 run = [
     "cargo test --no-default-features --features reverse",
     "cargo test --no-default-features --features reverse-bundled",
     "cargo test -p geocoordinates-gazetteer",
+    "cargo test -p geocoordinates-geonames",
     "cargo bench --no-run --no-default-features --features reverse-bundled --bench reverse",
 ]
+
+# The bundled gazetteer must be the bytes `geocoordinates-gazetteer` wrote; GeoNames
+# keeps no past dumps, so they are pinned by SHA-256 (scripts/geonames_check.py).
+[tasks.geonames-check]
+description = "Fail when the bundled GeoNames gazetteer differs from its pinned SHA-256"
+run = 'python3 -I -B "{{ config_root }}/scripts/geonames_check.py"'
 
 # The per-feature job for `map`: its tests and doctests with no sibling feature
 # beyond the `cluster` it builds on, then again with `geojson`, which its GeoJSON
@@ -284,60 +291,11 @@ python3 -I scripts/public_api_snapshot.py "$toolchain" --check
 # --- Release versions ---
 
 # Every artifact of a release ships the workspace version in Cargo.toml
-# (`[workspace.package] version`). Both crates inherit it, maturin reads it for
-# the Python wheel, and the JVM build reads it from Cargo.toml, so none may hold
-# a second copy; this fails if one does. The npm manifest must hold a literal
-# version, a copy `version-sync` writes and this holds to the workspace version.
+# (`[workspace.package] version`); scripts/version_check.py says what may not hold
+# a second copy, and that the npm manifest's literal must equal it.
 [tasks.version-check]
 description = "Fail when a crate or binding manifest's version is not the workspace version"
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-python3 -I - <<'PY'
-import json
-import pathlib
-import re
-import sys
-import tomllib
-
-def read(path):
-    return pathlib.Path(path).read_text(encoding="utf-8")
-
-version = tomllib.loads(read("Cargo.toml")).get("workspace", {}).get("package", {}).get("version")
-if not isinstance(version, str):
-    sys.exit("version-check: Cargo.toml has no [workspace.package] version")
-
-errors = []
-for path in ("Cargo.toml", "crates/geocoordinates-ffi/Cargo.toml"):
-    if tomllib.loads(read(path))["package"].get("version") != {"workspace": True}:
-        errors.append(f"{path}: [package] must say `version.workspace = true`")
-
-web = "crates/geocoordinates-ffi/web"
-manifest = json.loads(read(f"{web}/package.json"))
-lock = json.loads(read(f"{web}/package-lock.json"))
-for where, found in (
-    (f"{web}/package.json", manifest.get("version")),
-    (f"{web}/package-lock.json", lock.get("version")),
-    (f'{web}/package-lock.json packages[""]', lock.get("packages", {}).get("", {}).get("version")),
-):
-    if found != version:
-        errors.append(f"{where}: version {found!r}, not the workspace version {version!r}")
-
-project = tomllib.loads(read("crates/geocoordinates-ffi/pyproject.toml"))["project"]
-if "version" in project or "version" not in project.get("dynamic", []):
-    errors.append("crates/geocoordinates-ffi/pyproject.toml: version must be dynamic (maturin reads the FFI crate's)")
-
-gradle = "crates/geocoordinates-ffi/jvm/build.gradle.kts"
-if re.search(r'^\s*(?:project\.)?version\s*=.*"[0-9]', read(gradle), re.MULTILINE):
-    errors.append(f"{gradle}: the project version holds a literal; read it from Cargo.toml")
-
-if errors:
-    print("\n".join(errors), file=sys.stderr)
-    print("version-check: run `mise run version-sync` for the npm manifest", file=sys.stderr)
-    sys.exit(1)
-print(f"version-check: every manifest ships {version}")
-PY
-'''
+run = 'python3 -I -B "{{ config_root }}/scripts/version_check.py"'
 
 # Writes the workspace version into the npm manifest and its lockfile. The
 # release PR workflow runs it after release-plz bumps Cargo.toml.
