@@ -48,8 +48,11 @@ jobs:
           RELEASES: ${{ steps.release-plz.outputs.releases }}
         run: |
           set -uo pipefail
-          tag=$(printf '%s' "$RELEASES" | jq -r '.[0].tag')
-          version=$(printf '%s' "$RELEASES" | jq -r '.[0].version')
+          # The bindings release the `geocoordinates` crate; the GeoNames data crate
+          # publishes beside it with no tag, so pick the core crate's entry by name.
+          core='[.[] | select(.package_name == "geocoordinates")][0]'
+          tag=$(printf '%s' "$RELEASES" | jq -r "$core.tag")
+          version=$(printf '%s' "$RELEASES" | jq -r "$core.version")
           [ -n "$tag" ] && [ "$tag" != "null" ] || { echo "::error::no tag in release output"; exit 1; }
           echo "Dispatching binding workflows for tag=$tag version=$version"
           rc=0

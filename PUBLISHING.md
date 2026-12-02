@@ -18,7 +18,7 @@ lockstep:
 
 | Artifact | Where its version comes from |
 |---|---|
-| `geocoordinates` crate, `geocoordinates-ffi` crate | `version.workspace = true`; release-plz bumps the workspace line once for both |
+| `geocoordinates`, `geocoordinates-geonames`, `geocoordinates-ffi` crates | `version.workspace = true`; release-plz bumps the workspace line once for all three, and the core crate's requirement on `geocoordinates-geonames` with it |
 | PyPI wheel | maturin reads the FFI crate's version (`dynamic = ["version"]` in `pyproject.toml`) |
 | Maven Central JAR | `build.gradle.kts` reads the workspace line from `Cargo.toml` |
 | npm package | a literal in `web/package.json` (+ lockfile), written by `mise run version-sync` |
@@ -125,6 +125,26 @@ work.)
 The release workflow builds the XCFramework, uploads it to the GitHub Release, writes
 the URL + checksum into `Package.swift`, and re-points the tag so SwiftPM resolves a
 matching manifest. Optionally list the package on the Swift Package Index.
+
+### crates.io — `geocoordinates-geonames` (first version by hand)
+`geocoordinates-geonames` holds the CC BY 4.0 GeoNames data the core crate's
+`reverse-bundled` feature compiles in. It ships the workspace version, and release-plz
+publishes it with `geocoordinates` (first, since the core crate requires that version),
+with no tag, GitHub Release, or changelog of its own (`release-plz.toml`). Like npm,
+crates.io Trusted Publishing cannot publish a crate's **first** version, so before the
+first release that includes it a maintainer publishes it once from a clean checkout
+of `master` at the workspace version:
+
+```bash
+cargo publish -p geocoordinates-geonames
+```
+
+then adds a Trusted Publisher on crates.io for the crate (repo
+`justin13888/geocoordinates-rs`, workflow `release-plz.yml`), as `geocoordinates` has.
+Every later version publishes through release-plz. Until the first version exists,
+`cargo publish -p geocoordinates` fails, because its `reverse-bundled` requirement
+does not resolve on crates.io; `cargo package -p geocoordinates-geonames -p
+geocoordinates` packages and verifies both together locally.
 
 ## Local builds
 

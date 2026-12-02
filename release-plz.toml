@@ -7,7 +7,9 @@
 # artifact built from it - moves with it. The release PR workflow then stamps the
 # npm manifest from it (`mise run version-sync`, see release-plz.yml).
 #
-# The `geocoordinates` crate keeps its existing Trusted-Publishing flow untouched.
+# The `geocoordinates` crate keeps its existing Trusted-Publishing flow untouched,
+# and `geocoordinates-geonames`, the GeoNames data its `reverse-bundled` feature
+# depends on, publishes through the same flow.
 
 [workspace]
 # No semver-checks verdict in the release PR. release-plz checks the API against
@@ -16,6 +18,27 @@
 # changes are disclosed by the changelog's `[**breaking**]` entries, which come
 # from the Conventional Commit `!` markers.
 semver_check = false
+
+[[package]]
+name = "geocoordinates"
+# The tag every binding workflow, SwiftPM, and the release plan read. release-plz
+# defaults to `{{ package }}-v{{ version }}` once a workspace has two published
+# packages, which `geocoordinates-geonames` makes it, so the form is pinned.
+git_tag_name = "v{{ version }}"
+
+[[package]]
+name = "geocoordinates-geonames"
+# The CC BY 4.0 GeoNames data `reverse-bundled` compiles in. It ships the
+# workspace version and publishes with `geocoordinates`, before it, since the core
+# crate's requirement names that version. It is data, not a release of its own:
+# no tag (which would collide with the core's `v{{ version }}`), no GitHub Release,
+# and no changelog. crates.io Trusted Publishing cannot publish a crate's first
+# version, so its first one is published by hand (see PUBLISHING.md).
+release = true
+publish = true
+git_tag_enable = false
+git_release_enable = false
+changelog_update = false
 
 [[package]]
 name = "geocoordinates-ffi"
