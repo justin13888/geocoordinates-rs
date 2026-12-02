@@ -15,10 +15,12 @@ import { before, describe, it } from "node:test";
 import initAsync from "../src/generated/web/wasm-bindgen/index.js";
 import geocoordinatesFfi, {
   AccuracyKind,
+  AuxiliaryTag,
   AuxiliaryTagPolicy,
   AxisOrder,
   Crs,
   DatumAmbiguity,
+  DropReason,
   ExifDms,
   ExifGps,
   ExifRational,
@@ -458,6 +460,10 @@ describe("EXIF and XMP GPS tags", () => {
     assert.equal(kept.fix.coord.lat, 39.9);
     assert.equal(kept.fix.coord.height, undefined);
     assert.ok(kept.fix.source?.notes.some((note) => note.startsWith("GPSAltitude")));
+    assert.deepEqual(kept.dropped, [
+      { tag: AuxiliaryTag.Altitude, reason: DropReason.ZeroDenominator },
+    ]);
+    assert.deepEqual(parseExif(gps()).dropped, []);
   });
 });
 
