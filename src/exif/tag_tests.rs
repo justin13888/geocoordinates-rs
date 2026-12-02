@@ -71,6 +71,37 @@ fn an_unrecognised_ref_is_an_error_without_its_value_tag() {
     }
 }
 
+/// An older Japanese handset's fix (`GPSMapDatum = "TOKYO"`, an above-sea-level
+/// `GPSAltitude`) normalises to WGS-84: shifted horizontally, its orthometric
+/// height kept, and its bound wider than Tokyo's accuracy by centimeters.
+#[test]
+fn a_tokyo_fix_with_an_orthometric_altitude_converts_to_wgs84() {
+    let gps = ExifGps {
+        latitude: dms(35, 39, 0),
+        longitude: dms(139, 44, 0),
+        map_datum: text("TOKYO"),
+        altitude: Some(U(40, 1)),
+        altitude_ref: Some(0),
+        ..base()
+    };
+    let coord = CaptureGeo::from_exif(&gps).unwrap().fix.coord;
+    assert_eq!(coord.crs(), Crs::Tokyo);
+    assert_eq!(coord.height(), Some(Height::Orthometric(40.0)));
+    let wgs = coord.try_to_crs(Crs::Wgs84).unwrap();
+    assert_eq!(wgs.value().crs(), Crs::Wgs84);
+    assert_eq!(wgs.value().height(), Some(Height::Orthometric(40.0)));
+    let flat = crate::Coordinate::new(coord.lat(), coord.lon(), Crs::Tokyo)
+        .unwrap()
+        .try_to_crs(Crs::Wgs84)
+        .unwrap();
+    assert_eq!(
+        (wgs.value().lat(), wgs.value().lon()),
+        (flat.value().lat(), flat.value().lon())
+    );
+    let widening = wgs.max_error().meters() - flat.max_error().meters();
+    assert!(widening > 0.0 && widening < 0.05, "{widening} m");
+}
+
 #[test]
 fn zero_altitude_below_the_ellipsoid_is_positive_zero() {
     let gps = ExifGps {

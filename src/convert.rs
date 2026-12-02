@@ -16,9 +16,9 @@
 
 use crate::approx::Approx;
 use crate::china::{Bd09, Gcj02, Wgs84};
-use crate::coord::{Coordinate, Crs, LatLon};
+use crate::coord::{Coordinate, Crs, Height, LatLon};
 use crate::error::Result;
-use crate::geodesy::{DatumTransform, HubRoute};
+use crate::geodesy::{DatumTransform, HubRoute, geodesic_distance};
 
 impl Coordinate {
     /// Convert this coordinate from its own [`Crs`] to `to`.
@@ -48,6 +48,23 @@ impl Coordinate {
     ///   estimate is published (serialized as `null` under the `serde` feature;
     ///   see [`Approx`]). The computation itself is exact to round-off, and
     ///   the catalog is translation-only, so reversing a shift adds nothing.
+    ///   For an orthometric height the leg's figure also adds the measured
+    ///   horizontal effect of the omitted height (see **Heights** below).
+    ///
+    /// **Heights.** The China legs are 2-D: any height passes through
+    /// unchanged. A Helmert leg shifts an ellipsoidal height in 3-D, and a 2-D
+    /// coordinate stays 2-D. An **orthometric** height `H` refers to the
+    /// geoid, which no leg models, so its vertical datum is not converted: the
+    /// horizontal position is shifted as for ellipsoidal height 0 and
+    /// [`Height::Orthometric`](crate::Height::Orthometric) is carried through
+    /// unchanged. The point's true ellipsoidal height is not 0, so that leg's
+    /// bound also counts the horizontal effect of the omitted height, measured
+    /// for every ellipsoidal height the point could have: within
+    /// `|H| + 110 m + |d|` of 0, where 110 m bounds the geoid undulation
+    /// against WGS-84 and `d` is how far a classic source datum's ellipsoid
+    /// sits from WGS-84's at the point (0 from WGS-84). For a translation `t`
+    /// it is at most about `|t| · (|H| + 110 m + |d|) / R`: for Tokyo's 862 m
+    /// shift in Japan, under 3 cm at sea level and under 1.4 m at 10 km.
     ///
     /// The GCJ-02 legs never fail. A refined inverse that cannot converge (an
     /// input in the gap the GCJ-02 box edge leaves) reports its residual in the
@@ -61,19 +78,26 @@ impl Coordinate {
     ///   `"BD-09"` or `"BD-09 inverse"`) when a BD-09 leg would carry a latitude
     ///   past a pole, within about 0.006° of one;
     /// - [`Error::InvalidValue`](crate::Error::InvalidValue) (field `height`) when
-    ///   `self` carries an orthometric height and a leg is a Helmert datum shift,
-    ///   which needs an ellipsoidal height (no geoid model is available), or
-    ///   an ellipsoidal height so large that the shifted position overflows,
-    ///   as [`DatumTransform::apply`](crate::geodesy::DatumTransform::apply)
+    ///   a leg is a Helmert datum shift and `self`'s height is so large that the
+    ///   shifted position overflows, as
+    ///   [`DatumTransform::apply`](crate::geodesy::DatumTransform::apply)
     ///   documents.
     ///
     /// ```
-    /// use geocoordinates::{Coordinate, Crs};
+    /// use geocoordinates::{Coordinate, Crs, Height};
     ///
     /// let gcj = Coordinate::gcj02(39.916_404, 116.410_244)?;
     /// let wgs = gcj.try_to_crs(Crs::Wgs84)?;
     /// assert_eq!(wgs.value().crs(), Crs::Wgs84);
     /// assert_eq!(wgs.max_error().meters(), 0.5); // the refined GCJ-02 inverse
+    ///
+    /// // An orthometric height crosses a Helmert shift unchanged; the bound
+    /// // grows past Tokyo's 28.72 m by the omitted height's few centimeters.
+    /// let tokyo = Coordinate::new(35.65, 139.73, Crs::Tokyo)?
+    ///     .with_height(Height::Orthometric(40.0))?;
+    /// let wgs = tokyo.try_to_crs(Crs::Wgs84)?;
+    /// assert_eq!(wgs.value().height(), Some(Height::Orthometric(40.0)));
+    /// assert!(wgs.max_error().meters() > 28.72 && wgs.max_error().meters() < 28.8);
     ///
     /// // The BD-09 nudge would carry a point at the North Pole past it.
     /// let pole = Coordinate::gcj02(90.0, 0.0)?;
@@ -127,7 +151,7 @@ fn to_wgs84(coord: Coordinate) -> Result<Approx<Coordinate>> {
             let w = Bd09::from_valid(coord.lat(), coord.lon()).try_to_wgs84_refined()?;
             Approx::from_valid(carry(coord, *w.value()), w.max_error().meters())
         }
-        HubRoute::Helmert(dt) => Approx::from_valid(dt.apply(coord)?, helmert_bound_m(dt)),
+        HubRoute::Helmert(dt) => helmert_leg(dt, coord)?,
     })
 }
 
@@ -138,16 +162,85 @@ fn from_wgs84(wgs: Coordinate, to: Crs) -> Result<Approx<Coordinate>> {
         HubRoute::Wgs84 => Approx::from_valid(wgs, 0.0),
         HubRoute::Gcj02 => Approx::from_valid(carry(wgs, w.to_gcj02()), 0.0),
         HubRoute::Bd09 => Approx::from_valid(carry(wgs, w.try_to_bd09()?), 0.0),
-        HubRoute::Helmert(dt) => {
-            Approx::from_valid(dt.inverse_first_order().apply(wgs)?, helmert_bound_m(dt))
-        }
+        HubRoute::Helmert(dt) => helmert_leg(dt.inverse_first_order(), wgs)?,
     })
 }
 
-/// A Helmert leg's error estimate: its parameters' published accuracy, or
-/// infinity when none is published.
-fn helmert_bound_m(dt: DatumTransform) -> f64 {
-    dt.accuracy().map_or(f64::INFINITY, |a| a.meters())
+/// A bound on the geoid undulation `N` against the WGS-84 ellipsoid (the
+/// geoid's height above it), in meters: EGM2008 spans about −106 m to +86 m.
+const GEOID_UNDULATION_BOUND_M: f64 = 110.0;
+
+/// Shift `coord` across the Helmert leg `dt`, carrying the leg's error bound.
+///
+/// An ellipsoidal height (or none) takes the full transform. An orthometric
+/// height `H` refers to the geoid, not to the source ellipsoid, and no geoid
+/// model is available to make it ellipsoidal, so the horizontal position is
+/// shifted as for ellipsoidal height 0 and `H` is carried through unchanged.
+///
+/// The point's true ellipsoidal height is `H + N` on WGS-84. A classic source
+/// datum's ellipsoid sits `d` meters above or below WGS-84's at the point
+/// (`d` is the WGS-84 height of the source ellipsoid's surface, which the
+/// height-0 shift reports), so there it is within `|H| + 110 m + |d|` of 0.
+/// The bound grows by the horizontal distance the shift puts between height
+/// 0 and either end of that span ([`omitted_height_effect_m`]).
+fn helmert_leg(dt: DatumTransform, coord: Coordinate) -> Result<Approx<Coordinate>> {
+    let accuracy_m = dt.accuracy().map_or(f64::INFINITY, |a| a.meters());
+    let Some(Height::Orthometric(h)) = coord.height() else {
+        return Ok(Approx::from_valid(dt.apply(coord)?, accuracy_m));
+    };
+    let at = |h| Coordinate::from_valid(coord.lat(), coord.lon(), h, coord.crs());
+    let ground = at(None);
+    let shifted = dt.apply(at(Some(Height::Ellipsoidal(0.0))))?;
+    let separation_m = match shifted.height() {
+        Some(Height::Ellipsoidal(d)) if dt.from_crs() != Crs::Wgs84 => d.abs(),
+        _ => 0.0,
+    };
+    let span_m = h.abs() + GEOID_UNDULATION_BOUND_M + separation_m;
+    let widening_m = omitted_height_effect_m(dt, ground, shifted, span_m)?;
+    Ok(Approx::from_valid(
+        Coordinate::from_valid(
+            shifted.lat(),
+            shifted.lon(),
+            Some(Height::Orthometric(h)),
+            shifted.crs(),
+        ),
+        accuracy_m + widening_m,
+    ))
+}
+
+/// The horizontal effect of shifting `ground` (2-D, in `dt`'s source datum)
+/// as if at height 0 when its ellipsoidal height is anywhere in
+/// `[-span_m, span_m]`: the larger geodesic distance, on the target datum's
+/// ellipsoid, from `shifted` (the height-0 result) to the shift of `ground`
+/// at `+span_m` and at `-span_m`. For a span well below the Earth's radius
+/// the effect is linear in the height, so the ends of the span bound every
+/// height inside it; for an absurd span it saturates near the antipodal
+/// distance, an honest "anywhere". For the translation-only catalog it is at
+/// most about `|t|·span / R` (Tokyo's 862 m translation at a 150 m span:
+/// about 2 cm); a rotation `θ` adds at most about `θ·span`.
+///
+/// # Errors
+/// As for [`DatumTransform::apply`]: a span so large that the shifted
+/// position overflows is [`Error::InvalidValue`](crate::Error::InvalidValue)
+/// (field `height`).
+fn omitted_height_effect_m(
+    dt: DatumTransform,
+    ground: Coordinate,
+    shifted: Coordinate,
+    span_m: f64,
+) -> Result<f64> {
+    let mut widening_m: f64 = 0.0;
+    for h in [span_m, -span_m] {
+        let at_h = Coordinate::from_valid(
+            ground.lat(),
+            ground.lon(),
+            Some(Height::Ellipsoidal(h)),
+            ground.crs(),
+        );
+        let probe = dt.apply(at_h)?;
+        widening_m = widening_m.max(geodesic_distance(shifted, probe)?.meters());
+    }
+    Ok(widening_m)
 }
 
 /// Rebuild `orig` at the datum position `p`, tagged with `p`'s CRS and
@@ -156,6 +249,9 @@ fn helmert_bound_m(dt: DatumTransform) -> f64 {
 fn carry(orig: Coordinate, p: impl LatLon) -> Coordinate {
     Coordinate::from_valid(p.lat(), p.lon(), orig.height(), p.crs())
 }
+
+#[cfg(test)]
+mod height_tests;
 
 #[cfg(test)]
 mod tests {
@@ -490,25 +586,6 @@ mod tests {
                 ..
             })
         ));
-    }
-
-    /// A Helmert leg needs an ellipsoidal height, so an orthometric one is an
-    /// invalid value rather than a silent zero.
-    #[test]
-    fn orthometric_height_on_a_helmert_leg_is_invalid() {
-        let g = Coordinate::gcj02(GCJ.0, GCJ.1)
-            .unwrap()
-            .with_height(Height::Orthometric(10.0))
-            .unwrap();
-        for to in [Crs::Tokyo, Crs::Nad27, Crs::Pulkovo42] {
-            assert!(matches!(
-                g.try_to_crs(to),
-                Err(Error::InvalidValue {
-                    field: "height",
-                    ..
-                })
-            ));
-        }
     }
 
     /// A refined inverse that cannot converge passes its honest, residual-
