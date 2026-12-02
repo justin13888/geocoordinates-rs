@@ -19,7 +19,9 @@
 //!   Each carries that published accuracy as
 //!   [`DatumTransform::accuracy`], and
 //!   [`Coordinate::try_to_crs`](crate::Coordinate::try_to_crs) reports it as the leg's
-//!   [`max_error`](crate::Approx::max_error).
+//!   [`max_error`](crate::Approx::max_error), plus, for an orthometric height
+//!   (shifted as for ellipsoidal height 0), the measured horizontal effect of
+//!   the omitted height.
 //!
 //! This module owns only the lightweight parametric path (a small catalog of
 //! common datums: NAD27, Tokyo, Pulkovo-1942). Helmert (run through ECEF) is the

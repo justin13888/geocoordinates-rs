@@ -206,6 +206,9 @@ impl<T> Approx<T> {
     ///   [`Coordinate::try_to_crs`](crate::Coordinate::try_to_crs) reports the
     ///   transform's published accuracy, NIMA TR8350.2's root-sum-square of its
     ///   per-axis figures, which is a **statistical estimate, not a maximum**;
+    ///   for a coordinate with an orthometric height it adds the measured
+    ///   horizontal effect of the height the shift omits (see
+    ///   [`Coordinate::try_to_crs`](crate::Coordinate::try_to_crs));
     ///   a conversion with several legs sums the legs' figures, so its result
     ///   is a hard bound only when every leg's is.
     ///

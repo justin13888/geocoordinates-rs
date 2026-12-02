@@ -48,6 +48,8 @@ impl Coordinate {
     ///   estimate is published (serialized as `null` under the `serde` feature;
     ///   see [`Approx`]). The computation itself is exact to round-off, and
     ///   the catalog is translation-only, so reversing a shift adds nothing.
+    ///   For an orthometric height the leg's figure also adds the measured
+    ///   horizontal effect of the omitted height (see **Heights** below).
     ///
     /// **Heights.** The China legs are 2-D: any height passes through
     /// unchanged. A Helmert leg shifts an ellipsoidal height in 3-D, and a 2-D
