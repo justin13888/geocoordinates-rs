@@ -279,7 +279,20 @@ impl Tags<'_> {
             let factor = present(speed_ref).map(speed_factor).transpose()?;
             Ok(Some((speed, factor)))
         });
-        let speed = auxiliary.keep(AuxiliaryTag::Speed, speed)?;
+        let speed_mps = match auxiliary.keep(AuxiliaryTag::Speed, speed)? {
+            Some((Some(speed), Some(factor))) => Some(speed * factor),
+            Some((Some(_), None)) => {
+                // Recorded here, at the tag's own position, so `dropped` and the
+                // notes stay in tag order.
+                auxiliary.record(
+                    AuxiliaryTag::Speed,
+                    DropReason::MissingRef,
+                    "GPSSpeed has no GPSSpeedRef, so its unit is unknown; dropped".into(),
+                );
+                None
+            }
+            Some((None, _)) | None => None,
+        };
         let img_direction_ref = self.img_direction_ref;
         let direction = self.img_direction.and_then(|degrees| {
             Ok(bearing(
@@ -298,20 +311,6 @@ impl Tags<'_> {
 
         let (time, stamp_note) = stamp.map_or((None, None), |stamp| (stamp.time, stamp.note));
         source.notes.extend(stamp_note);
-        let speed_mps = match speed {
-            Some((Some(speed), Some(factor))) => Some(speed * factor),
-            Some((Some(_), None)) => {
-                source
-                    .notes
-                    .push("GPSSpeed has no GPSSpeedRef, so its unit is unknown; dropped".into());
-                auxiliary.dropped.push(DroppedTag {
-                    tag: AuxiliaryTag::Speed,
-                    reason: DropReason::MissingRef,
-                });
-                None
-            }
-            Some((None, _)) | None => None,
-        };
         source.notes.extend(auxiliary.notes);
 
         let mut fix = Fix::from_coord(coord);
@@ -348,11 +347,16 @@ impl Auxiliary {
             (Err(invalid), AuxiliaryTagPolicy::Reject) => Err(invalid.error),
             (Err(Invalid { reason, error }), AuxiliaryTagPolicy::Drop) => {
                 let tags = tag.note_label();
-                self.notes.push(format!("{tags} invalid, dropped: {error}"));
-                self.dropped.push(DroppedTag { tag, reason });
+                self.record(tag, reason, format!("{tags} invalid, dropped: {error}"));
                 Ok(None)
             }
         }
+    }
+
+    /// Record `tag` as left out for `reason`, with `note` for a human.
+    fn record(&mut self, tag: AuxiliaryTag, reason: DropReason, note: String) {
+        self.notes.push(note);
+        self.dropped.push(DroppedTag { tag, reason });
     }
 }
 

@@ -299,6 +299,42 @@ fn a_speed_without_its_ref_is_dropped_under_either_policy() {
     }
 }
 
+/// A ref-less speed is recorded at its own position, not after every other drop,
+/// so `dropped` and the notes both stay in tag order.
+#[test]
+fn a_speed_without_its_ref_keeps_its_place_in_tag_order() {
+    let gps = ExifGps {
+        altitude_ref: Some(9),
+        speed: Some(whole(12)),
+        track: Some(whole(360)),
+        ..base()
+    };
+    let xmp = XmpGps {
+        altitude_ref: text("up"),
+        speed: text("12"),
+        track: text("360"),
+        ..xmp_base()
+    };
+    let dropped = |tag, reason| DroppedTag { tag, reason };
+    let expected = [
+        dropped(AuxiliaryTag::Altitude, DropReason::UnknownRef),
+        dropped(AuxiliaryTag::Speed, DropReason::MissingRef),
+        dropped(AuxiliaryTag::Track, DropReason::OutOfRange),
+    ];
+    for capture in [
+        CaptureGeo::from_exif_with(&gps, DROP).unwrap(),
+        CaptureGeo::from_xmp_with(&xmp, DROP).unwrap(),
+    ] {
+        assert_eq!(capture.dropped, expected);
+        let notes = &capture.fix.source.unwrap().notes;
+        let order: Vec<_> = ["GPSAltitude", "GPSSpeed", "GPSTrack"]
+            .iter()
+            .map(|tag| notes.iter().position(|n| n.starts_with(tag)).unwrap())
+            .collect();
+        assert!(order.is_sorted(), "{notes:?}");
+    }
+}
+
 #[test]
 fn drop_changes_nothing_when_every_tag_is_valid() {
     let gps = ExifGps {
