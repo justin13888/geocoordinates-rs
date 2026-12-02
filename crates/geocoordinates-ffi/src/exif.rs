@@ -280,7 +280,8 @@ pub enum AuxiliaryTagPolicy {
     /// Fail the whole conversion with the tag's error.
     Reject,
     /// Omit the tag and the other half of its value / Ref pair, keep the position,
-    /// and record why in one `fix.source.notes` entry.
+    /// and record why: as a `DroppedTag` in `CaptureGeo.dropped`, and in one
+    /// `fix.source.notes` entry.
     Drop,
 }
 
@@ -365,6 +366,11 @@ pub struct CaptureGeo {
     pub track: Option<NorthBearing>,
     /// The dilution of precision (`GPSDOP`), unitless.
     pub dop: Option<f64>,
+    /// Each auxiliary tag left out, and why, in tag order: under
+    /// `AuxiliaryTagPolicy::Drop` every invalid one, and under either policy a
+    /// `GPSSpeed` with no `GPSSpeedRef`. Each also has a `fix.source.notes` entry,
+    /// which is prose for a human; match on this instead.
+    pub dropped: Vec<DroppedTag>,
 }
 
 impl From<gc::exif::CaptureGeo> for CaptureGeo {
@@ -375,6 +381,91 @@ impl From<gc::exif::CaptureGeo> for CaptureGeo {
             speed_mps: capture.speed_mps,
             track: capture.track.map(Into::into),
             dop: capture.dop,
+            dropped: capture.dropped.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// An auxiliary value / Ref pair, named by its value tag — mirror of
+/// [`gc::exif::AuxiliaryTag`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum AuxiliaryTag {
+    /// `GPSAltitude` / `GPSAltitudeRef`.
+    Altitude,
+    /// `GPSHPositioningError`.
+    HPositioningError,
+    /// `GPSDOP`.
+    Dop,
+    /// `GPSTimeStamp` (with `GPSDateStamp`).
+    TimeStamp,
+    /// `GPSImgDirection` / `GPSImgDirectionRef`.
+    ImgDirection,
+    /// `GPSSpeed` / `GPSSpeedRef`.
+    Speed,
+    /// `GPSTrack` / `GPSTrackRef`.
+    Track,
+}
+
+impl From<gc::exif::AuxiliaryTag> for AuxiliaryTag {
+    fn from(tag: gc::exif::AuxiliaryTag) -> Self {
+        match tag {
+            gc::exif::AuxiliaryTag::Altitude => Self::Altitude,
+            gc::exif::AuxiliaryTag::HPositioningError => Self::HPositioningError,
+            gc::exif::AuxiliaryTag::Dop => Self::Dop,
+            gc::exif::AuxiliaryTag::TimeStamp => Self::TimeStamp,
+            gc::exif::AuxiliaryTag::ImgDirection => Self::ImgDirection,
+            gc::exif::AuxiliaryTag::Speed => Self::Speed,
+            gc::exif::AuxiliaryTag::Track => Self::Track,
+        }
+    }
+}
+
+/// Why an auxiliary tag was left out — mirror of [`gc::exif::DropReason`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum DropReason {
+    /// An XMP property that does not read as its form.
+    Unreadable,
+    /// A rational with a zero denominator, such as an unset `0/0`.
+    ZeroDenominator,
+    /// A negative rational where the tag is a magnitude.
+    Negative,
+    /// A value outside the tag's range, or a rational that overflows.
+    OutOfRange,
+    /// A Ref that names no known unit, north or surface.
+    UnknownRef,
+    /// A `GPSSpeed` with no `GPSSpeedRef`, so its unit is unknown; left out under
+    /// either policy.
+    MissingRef,
+}
+
+impl From<gc::exif::DropReason> for DropReason {
+    fn from(reason: gc::exif::DropReason) -> Self {
+        match reason {
+            gc::exif::DropReason::Unreadable => Self::Unreadable,
+            gc::exif::DropReason::ZeroDenominator => Self::ZeroDenominator,
+            gc::exif::DropReason::Negative => Self::Negative,
+            gc::exif::DropReason::OutOfRange => Self::OutOfRange,
+            gc::exif::DropReason::UnknownRef => Self::UnknownRef,
+            gc::exif::DropReason::MissingRef => Self::MissingRef,
+        }
+    }
+}
+
+/// An auxiliary tag left out of a [`CaptureGeo`], and why — mirror of
+/// [`gc::exif::DroppedTag`]. Output only: no export takes one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct DroppedTag {
+    /// The value / Ref pair left out.
+    pub tag: AuxiliaryTag,
+    /// Why it was left out.
+    pub reason: DropReason,
+}
+
+impl From<gc::exif::DroppedTag> for DroppedTag {
+    fn from(dropped: gc::exif::DroppedTag) -> Self {
+        Self {
+            tag: dropped.tag.into(),
+            reason: dropped.reason.into(),
         }
     }
 }

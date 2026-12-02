@@ -2659,6 +2659,13 @@ public struct CaptureGeo: Equatable, Hashable {
      * The dilution of precision (`GPSDOP`), unitless.
      */
     public var dop: Double?
+    /**
+     * Each auxiliary tag left out, and why, in tag order: under
+     * `AuxiliaryTagPolicy::Drop` every invalid one, and under either policy a
+     * `GPSSpeed` with no `GPSSpeedRef`. Each also has a `fix.source.notes` entry,
+     * which is prose for a human; match on this instead.
+     */
+    public var dropped: [DroppedTag]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -2679,12 +2686,19 @@ public struct CaptureGeo: Equatable, Hashable {
          */track: NorthBearing?, 
         /**
          * The dilution of precision (`GPSDOP`), unitless.
-         */dop: Double?) {
+         */dop: Double?, 
+        /**
+         * Each auxiliary tag left out, and why, in tag order: under
+         * `AuxiliaryTagPolicy::Drop` every invalid one, and under either policy a
+         * `GPSSpeed` with no `GPSSpeedRef`. Each also has a `fix.source.notes` entry,
+         * which is prose for a human; match on this instead.
+         */dropped: [DroppedTag]) {
         self.fix = fix
         self.direction = direction
         self.speedMps = speedMps
         self.track = track
         self.dop = dop
+        self.dropped = dropped
     }
 
     
@@ -2707,7 +2721,8 @@ public struct FfiConverterTypeCaptureGeo: FfiConverterRustBuffer {
                 direction: FfiConverterOptionTypeNorthBearing.read(from: &buf), 
                 speedMps: FfiConverterOptionDouble.read(from: &buf), 
                 track: FfiConverterOptionTypeNorthBearing.read(from: &buf), 
-                dop: FfiConverterOptionDouble.read(from: &buf)
+                dop: FfiConverterOptionDouble.read(from: &buf), 
+                dropped: FfiConverterSequenceTypeDroppedTag.read(from: &buf)
         )
     }
 
@@ -2717,6 +2732,7 @@ public struct FfiConverterTypeCaptureGeo: FfiConverterRustBuffer {
         FfiConverterOptionDouble.write(value.speedMps, into: &buf)
         FfiConverterOptionTypeNorthBearing.write(value.track, into: &buf)
         FfiConverterOptionDouble.write(value.dop, into: &buf)
+        FfiConverterSequenceTypeDroppedTag.write(value.dropped, into: &buf)
     }
 }
 
@@ -3425,6 +3441,76 @@ public func FfiConverterTypeDms_lift(_ buf: RustBuffer) throws -> Dms {
 #endif
 public func FfiConverterTypeDms_lower(_ value: Dms) -> RustBuffer {
     return FfiConverterTypeDms.lower(value)
+}
+
+
+/**
+ * An auxiliary tag left out of a [`CaptureGeo`], and why — mirror of
+ * [`gc::exif::DroppedTag`]. Output only: no export takes one.
+ */
+public struct DroppedTag: Equatable, Hashable {
+    /**
+     * The value / Ref pair left out.
+     */
+    public var tag: AuxiliaryTag
+    /**
+     * Why it was left out.
+     */
+    public var reason: DropReason
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The value / Ref pair left out.
+         */tag: AuxiliaryTag, 
+        /**
+         * Why it was left out.
+         */reason: DropReason) {
+        self.tag = tag
+        self.reason = reason
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension DroppedTag: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDroppedTag: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DroppedTag {
+        return
+            try DroppedTag(
+                tag: FfiConverterTypeAuxiliaryTag.read(from: &buf), 
+                reason: FfiConverterTypeDropReason.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: DroppedTag, into buf: inout [UInt8]) {
+        FfiConverterTypeAuxiliaryTag.write(value.tag, into: &buf)
+        FfiConverterTypeDropReason.write(value.reason, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDroppedTag_lift(_ buf: RustBuffer) throws -> DroppedTag {
+    return try FfiConverterTypeDroppedTag.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDroppedTag_lower(_ value: DroppedTag) -> RustBuffer {
+    return FfiConverterTypeDroppedTag.lower(value)
 }
 
 
@@ -6922,6 +7008,133 @@ public func FfiConverterTypeAccuracyKind_lower(_ value: AccuracyKind) -> RustBuf
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
+ * An auxiliary value / Ref pair, named by its value tag — mirror of
+ * [`gc::exif::AuxiliaryTag`].
+ */
+
+public enum AuxiliaryTag: Equatable, Hashable {
+    
+    /**
+     * `GPSAltitude` / `GPSAltitudeRef`.
+     */
+    case altitude
+    /**
+     * `GPSHPositioningError`.
+     */
+    case hPositioningError
+    /**
+     * `GPSDOP`.
+     */
+    case dop
+    /**
+     * `GPSTimeStamp` (with `GPSDateStamp`).
+     */
+    case timeStamp
+    /**
+     * `GPSImgDirection` / `GPSImgDirectionRef`.
+     */
+    case imgDirection
+    /**
+     * `GPSSpeed` / `GPSSpeedRef`.
+     */
+    case speed
+    /**
+     * `GPSTrack` / `GPSTrackRef`.
+     */
+    case track
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension AuxiliaryTag: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAuxiliaryTag: FfiConverterRustBuffer {
+    typealias SwiftType = AuxiliaryTag
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AuxiliaryTag {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .altitude
+        
+        case 2: return .hPositioningError
+        
+        case 3: return .dop
+        
+        case 4: return .timeStamp
+        
+        case 5: return .imgDirection
+        
+        case 6: return .speed
+        
+        case 7: return .track
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: AuxiliaryTag, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .altitude:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .hPositioningError:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .dop:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .timeStamp:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .imgDirection:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .speed:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .track:
+            writeInt(&buf, Int32(7))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAuxiliaryTag_lift(_ buf: RustBuffer) throws -> AuxiliaryTag {
+    return try FfiConverterTypeAuxiliaryTag.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAuxiliaryTag_lower(_ value: AuxiliaryTag) -> RustBuffer {
+    return FfiConverterTypeAuxiliaryTag.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
  * What to do with an invalid auxiliary tag (anything but the position) — mirror of
  * [`gc::exif::AuxiliaryTagPolicy`].
  */
@@ -6934,7 +7147,8 @@ public enum AuxiliaryTagPolicy: Equatable, Hashable {
     case reject
     /**
      * Omit the tag and the other half of its value / Ref pair, keep the position,
-     * and record why in one `fix.source.notes` entry.
+     * and record why: as a `DroppedTag` in `CaptureGeo.dropped`, and in one
+     * `fix.source.notes` entry.
      */
     case drop
 
@@ -7486,6 +7700,123 @@ public func FfiConverterTypeDisplayDatum_lift(_ buf: RustBuffer) throws -> Displ
 #endif
 public func FfiConverterTypeDisplayDatum_lower(_ value: DisplayDatum) -> RustBuffer {
     return FfiConverterTypeDisplayDatum.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Why an auxiliary tag was left out — mirror of [`gc::exif::DropReason`].
+ */
+
+public enum DropReason: Equatable, Hashable {
+    
+    /**
+     * An XMP property that does not read as its form.
+     */
+    case unreadable
+    /**
+     * A rational with a zero denominator, such as an unset `0/0`.
+     */
+    case zeroDenominator
+    /**
+     * A negative rational where the tag is a magnitude.
+     */
+    case negative
+    /**
+     * A value outside the tag's range, or a rational that overflows.
+     */
+    case outOfRange
+    /**
+     * A Ref that names no known unit, north or surface.
+     */
+    case unknownRef
+    /**
+     * A `GPSSpeed` with no `GPSSpeedRef`, so its unit is unknown; left out under
+     * either policy.
+     */
+    case missingRef
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension DropReason: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDropReason: FfiConverterRustBuffer {
+    typealias SwiftType = DropReason
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DropReason {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .unreadable
+        
+        case 2: return .zeroDenominator
+        
+        case 3: return .negative
+        
+        case 4: return .outOfRange
+        
+        case 5: return .unknownRef
+        
+        case 6: return .missingRef
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: DropReason, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .unreadable:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .zeroDenominator:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .negative:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .outOfRange:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .unknownRef:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .missingRef:
+            writeInt(&buf, Int32(6))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDropReason_lift(_ buf: RustBuffer) throws -> DropReason {
+    return try FfiConverterTypeDropReason.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDropReason_lower(_ value: DropReason) -> RustBuffer {
+    return FfiConverterTypeDropReason.lower(value)
 }
 
 
@@ -10467,6 +10798,31 @@ fileprivate struct FfiConverterSequenceTypeCoordinate: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeCoordinate.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeDroppedTag: FfiConverterRustBuffer {
+    typealias SwiftType = [DroppedTag]
+
+    public static func write(_ value: [DroppedTag], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeDroppedTag.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [DroppedTag] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [DroppedTag]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeDroppedTag.read(from: &buf))
         }
         return seq
     }
