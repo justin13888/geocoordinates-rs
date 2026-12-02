@@ -2189,7 +2189,9 @@ public func FfiConverterTypeAer_lower(_ value: Aer) -> RustBuffer {
  * inverses report their own bound, the forward China offsets `0.0`, and
  * each classic-datum (Helmert) leg its parameters' published accuracy
  * (`DatumTransform.accuracy_m`: about 9.27 m for NAD27 and 28.72 m for
- * Tokyo, and infinity for Pulkovo-1942, which has no published estimate).
+ * Tokyo, and infinity for Pulkovo-1942, which has no published estimate),
+ * plus, for a coordinate with an orthometric height, the horizontal effect
+ * of the height that leg omits (see [`convert`]).
  */
 public struct ApproxCoordinate: Equatable, Hashable {
     /**
@@ -11803,12 +11805,22 @@ public func visitValidate(visit: Visit)throws   {try rustCallWithError(FfiConver
  *
  * Every pair of reference systems has a route.
  *
+ * Heights: the China legs pass any height through unchanged, and a
+ * classic-datum Helmert leg shifts an ellipsoidal height in 3-D. An
+ * orthometric height `H` is not converted (no geoid model is available): the
+ * horizontal position is shifted as for ellipsoidal height 0, the height is
+ * returned unchanged, and that leg's `max_error_m` also counts the
+ * horizontal effect of the omitted height, measured over every ellipsoidal
+ * height within `|H| + 110 m + |d|` of 0 (110 m bounds the geoid undulation
+ * against WGS-84, and `d` is how far the classic datum's ellipsoid sits
+ * from WGS-84's there): under 3 cm at sea level for Tokyo in Japan.
+ *
  * # Errors
  * `GeoError::OutOfRange` / `GeoError::InvalidValue` for an invalid record;
  * `GeoError::OutsideDomain` (operation `"BD-09"` or `"BD-09 inverse"`) when
  * a BD-09 leg would carry a latitude past a pole; `GeoError::InvalidValue`
- * (field `height`) when the coordinate carries an orthometric height and a
- * leg is a classic-datum Helmert shift.
+ * (field `height`) when a leg is a classic-datum Helmert shift and the height
+ * is so large that the shifted position overflows.
  */
 public func convert(coord: Coordinate, to: Crs)throws  -> ApproxCoordinate  {
     return try  FfiConverterTypeApproxCoordinate_lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
@@ -14546,7 +14558,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_geocoordinates_ffi_checksum_func_visit_validate() != 35163) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_geocoordinates_ffi_checksum_func_convert() != 45801) {
+    if (uniffi_geocoordinates_ffi_checksum_func_convert() != 44428) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_geocoordinates_ffi_checksum_func_coordinate_from_lon_lat() != 34359) {

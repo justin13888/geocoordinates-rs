@@ -104,6 +104,23 @@ fn coordinate_from_lon_lat_takes_longitude_first() {
 }
 
 #[test]
+fn convert_carries_an_orthometric_height_across_a_helmert_leg() {
+    let flat = coordinate_new(35.65, 139.73, Crs::Tokyo).unwrap();
+    let high = Coordinate {
+        height: Some(Height::Orthometric { meters: 40.0 }),
+        ..flat
+    };
+    let (f, h) = (
+        convert(flat, Crs::Wgs84).unwrap(),
+        convert(high, Crs::Wgs84).unwrap(),
+    );
+    assert_eq!(h.coord.height, Some(Height::Orthometric { meters: 40.0 }));
+    assert_eq!((h.coord.lat, h.coord.lon), (f.coord.lat, f.coord.lon));
+    let widening = h.max_error_m - f.max_error_m;
+    assert!(widening > 0.0 && widening < 0.03, "{widening} m");
+}
+
+#[test]
 fn exports_reject_a_hand_built_out_of_range_record() {
     let bad = OUT_OF_RANGE;
     let is_out_of_range =
