@@ -206,14 +206,15 @@ mise run check   # fmt-check + clippy + tests
 | `mise run ffi-check`        | Clippy on the FFI crate (the mirror gates every release)             |
 | `mise run ffi-test`         | Tests for the FFI crate (`mise run test` covers only the core crate) |
 | `mise run version-check`    | Every crate and binding manifest ships the workspace version (`mise run version-sync` fixes npm) |
-| `mise run scripts-test`     | Fixture tests for `scripts/check_public_paths.py`, `scripts/mutants_baseline.py`, and the `file-length-check`, `coverage-ratchet`, `version-check` and `mutants-anchor-check` tasks |
+| `mise run scripts-test`     | Fixture tests for `scripts/check_public_paths.py`, `scripts/mutants_baseline.py`, and the `file-length-check`, `coverage-ratchet`, `version-check`, `geonames-check` and `mutants-anchor-check` tasks |
 | `mise run doc`              | Rustdoc build (CI denies its warnings)                               |
 | `mise run public-api-check` | Every public item has one path besides any prelude entry, no fewer items than the floor in `scripts/check_public_paths.py`, and the surface matches the snapshots in `public-api/` (pinned nightly rustdoc JSON, `cargo-public-api`) |
 | `mise run features`         | Library check with no features and each feature alone (cargo-hack); tests with no features |
 | `mise run index-test`       | Tests and doctests for the `index` feature alone; compiles its benchmark |
 | `mise run exif-test`        | Tests and doctests for the `exif` feature alone                      |
 | `mise run cluster-test`     | Tests and doctests for the `cluster` feature alone; compiles its benchmark |
-| `mise run reverse-test`     | Tests and doctests for `reverse` and `reverse-bundled` alone and for the gazetteer build tool; compiles the benchmark |
+| `mise run reverse-test`     | Tests and doctests for `reverse` and `reverse-bundled` alone, for the gazetteer build tool, and for the `geocoordinates-geonames` data crate; compiles the benchmark |
+| `mise run geonames-check`   | The `geocoordinates-geonames` data file matches the SHA-256 pinned beside it when it was generated |
 | `mise run map-test`         | Tests and doctests for the `map` feature alone, and with `geojson` for its layers |
 | `mise run geotag-test`      | Tests and doctests for the `geotag` feature alone, and with `gpx` for its golden track |
 | `mise run privacy-test`     | Tests and doctests for the `privacy` feature alone, and with `h3`, `s2` and `serde` |
