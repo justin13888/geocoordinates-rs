@@ -10,11 +10,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import uniffi.geocoordinates_ffi.Accuracy
 import uniffi.geocoordinates_ffi.AccuracyKind
+import uniffi.geocoordinates_ffi.AuxiliaryTag
 import uniffi.geocoordinates_ffi.AuxiliaryTagPolicy
 import uniffi.geocoordinates_ffi.AxisOrder
 import uniffi.geocoordinates_ffi.Bd09
 import uniffi.geocoordinates_ffi.Crs
 import uniffi.geocoordinates_ffi.DatumAmbiguity
+import uniffi.geocoordinates_ffi.DropReason
+import uniffi.geocoordinates_ffi.DroppedTag
 import uniffi.geocoordinates_ffi.ExifDms
 import uniffi.geocoordinates_ffi.ExifGps
 import uniffi.geocoordinates_ffi.ExifOptions
@@ -383,5 +386,7 @@ class BindingsTest {
         assertEquals(39.9, kept.fix.coord.lat)
         assertNull(kept.fix.coord.height)
         assertTrue(kept.fix.source!!.notes.any { it.startsWith("GPSAltitude") })
+        assertEquals(listOf(DroppedTag(AuxiliaryTag.ALTITUDE, DropReason.ZERO_DENOMINATOR)), kept.dropped)
+        assertEquals(emptyList<DroppedTag>(), capture.dropped)
     }
 }

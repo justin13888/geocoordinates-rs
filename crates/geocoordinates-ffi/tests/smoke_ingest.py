@@ -144,3 +144,7 @@ kept = gc.parse_exif_with(ifd, exif_defaults)
 assert kept.fix.coord.lat == 39.9, kept.fix.coord
 assert kept.fix.coord.height is None, kept.fix.coord
 assert any(n.startswith("GPSAltitude") for n in kept.fix.source.notes), kept.fix.source
+assert kept.dropped == [
+    gc.DroppedTag(tag=gc.AuxiliaryTag.ALTITUDE, reason=gc.DropReason.ZERO_DENOMINATOR)
+], kept.dropped
+assert capture.dropped == [], capture.dropped
