@@ -17,8 +17,18 @@ categories = ["science::geo", "mathematics", "parser-implementations"]
 # flagship example is left out too: it needs every feature and is CI's concern, so
 # `cargo package` drops its target with a warning. No data file is listed: the
 # package carries none.
+#
+# The four vendored Karney geodesic sources `src/geodesy/karney.rs` mounts, and
+# their MIT licence, ship from the `vendor/geographiclib-rs` submodule. It tracks
+# the fork's `vendor` branch, which has no `Cargo.toml`: `cargo package` leaves
+# out any directory beneath a nested manifest.
 include = [
     "/src/**/*.rs",
+    "/vendor/geographiclib-rs/src/geodesic.rs",
+    "/vendor/geographiclib-rs/src/geodesic_capability.rs",
+    "/vendor/geographiclib-rs/src/geodesic_line.rs",
+    "/vendor/geographiclib-rs/src/geomath.rs",
+    "/vendor/geographiclib-rs/LICENSE",
     "/LICENSE-APACHE",
     "/LICENSE-MIT",
     "/README.md",
@@ -81,7 +91,13 @@ trivially_copy_pass_by_ref = "deny"
 [dependencies]
 serde = { version = "1.0.228", features = ["derive"], optional = true }
 thiserror = "2.0.18"
-geographiclib-rs = { version = "0.2", default-features = false } # Karney geodesic engine
+# Every transcendental (sin, atan2, exp, ...) goes through this pure-Rust port of
+# musl's libm rather than `std`, which calls the platform's C library, so every
+# result is bit-identical on every target. `clippy.toml` disallows the `std` forms.
+libm = "0.2.16"
+# The Karney geodesic engine is not a dependency: a libm fork of geographiclib-rs
+# is vendored as the `vendor/geographiclib-rs` submodule and compiled in by
+# `src/geodesy/karney.rs`, so the geodesic is deterministic too.
 
 # Interchange-format parsers (feature-gated — see [features]).
 geojson = { version = "1.0", optional = true }
@@ -95,12 +111,19 @@ time = { version = "0.3", optional = true, default-features = false, features = 
 kml = { version = "0.13", optional = true, default-features = false }
 
 # Discrete global grid indexing (feature-gated — see [features]).
-h3o = { version = "0.10", optional = true }
+# Without its `std` feature h3o computes through `libm` rather than `std`'s
+# platform maths, so its cells are deterministic too. Cargo unifies features: a
+# build where another crate turns h3o's `std` back on gets the platform maths
+# (STABILIZATION.md, G59).
+h3o = { version = "0.10", optional = true, default-features = false }
 s2 = { version = "0.0.13", optional = true, default-features = false }
 
 [dev-dependencies]
 proptest = { version = "1.11.0", default-features = false, features = ["std"] }
 serde_json = "1.0.150"
+# Used only by the vendored Karney geodesic's own unit tests, which run as part of
+# this crate's (see `src/geodesy/karney.rs`).
+approx = "0.5.1"
 
 [features]
 default = []
@@ -180,6 +203,13 @@ required-features = ["index"]
 name = "cluster"
 harness = false
 required-features = ["cluster"]
+
+# Per-call timings of the core routines whose maths runs through `libm` (the
+# Karney geodesic, spherical, rhumb, path, ECEF, UTM and GCJ-02): `cargo bench
+# --bench geodesy`.
+[[bench]]
+name = "geodesy"
+harness = false
 
 # Full DWARF for every crate is a large share of how fast target/ grows in a
 # quick edit-build loop. Workspace crates keep line tables, so their backtraces

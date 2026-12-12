@@ -177,8 +177,28 @@ run = [
     "cargo test --no-default-features --features privacy,h3,s2,serde",
 ]
 
+# Cross-target determinism (STABILIZATION.md, G59): every
+# deterministic API family in `tests/golden` must hash to the pins in
+# `tests/golden/hashes.txt`. CI runs `golden` on x86_64 Linux and aarch64 macOS
+# and `golden-wasm` on wasm32, so all three targets agree bit for bit. The
+# features are every deterministic one (`s2` is not; see `tests/golden/main.rs`).
+[tasks.golden]
+description = "Golden determinism hashes on the host target"
+run = "cargo test --test golden --features index,cluster,map,geotag,privacy,h3"
+
+[tasks.golden-wasm]
+description = "Golden determinism hashes on wasm32-wasip1, run under wasmtime"
+tools = { "aqua:bytecodealliance/wasmtime" = "48.0.11" }
+env = { CARGO_TARGET_WASM32_WASIP1_RUNNER = "wasmtime run" }
+run = [
+    "rustup target add wasm32-wasip1",
+    "cargo test --target wasm32-wasip1 --test golden --features index,cluster,map,geotag,privacy,h3",
+]
+
 # Both coverage tasks fail when total line coverage falls under the floor in
-# `.coverage-baseline`; `coverage-ratchet` keeps that floor from falling.
+# `.coverage-baseline`; `coverage-ratchet` keeps that floor from falling. The
+# vendored geographiclib sources (`vendor/`, G59) are upstream code tested by
+# their own suite, so they are left out of the measure.
 [tasks.coverage]
 description = "Report code coverage; fail under the line floor in .coverage-baseline"
 run = '''
@@ -186,7 +206,7 @@ run = '''
 set -euo pipefail
 {{ vars.coverage_floor_fn }}
 floor="$(coverage_floor .coverage-baseline < .coverage-baseline)"
-cargo llvm-cov --all-features --fail-under-lines "$floor"
+cargo llvm-cov --all-features --ignore-filename-regex '/vendor/' --fail-under-lines "$floor"
 '''
 
 # CI's two-step form: an lcov artifact plus a human-readable summary. The lcov
@@ -198,8 +218,8 @@ run = '''
 set -euo pipefail
 {{ vars.coverage_floor_fn }}
 floor="$(coverage_floor .coverage-baseline < .coverage-baseline)"
-cargo llvm-cov --all-features --lcov --output-path lcov.info
-cargo llvm-cov report --summary-only --fail-under-lines "$floor"
+cargo llvm-cov --all-features --ignore-filename-regex '/vendor/' --lcov --output-path lcov.info
+cargo llvm-cov report --ignore-filename-regex '/vendor/' --summary-only --fail-under-lines "$floor"
 '''
 
 # The floor in `.coverage-baseline` may only rise: it fails below [base]'s, on a

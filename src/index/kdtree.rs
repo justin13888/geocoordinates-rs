@@ -30,17 +30,22 @@ pub(super) struct KdTree {
 }
 
 fn chord_sq(a: Vector, b: Vector) -> f64 {
-    (0..3).map(|axis| (a[axis] - b[axis]).powi(2)).sum()
+    (0..3)
+        .map(|axis| {
+            let d = a[axis] - b[axis];
+            d * d
+        })
+        .sum()
 }
 
 /// The squared distance from `query` to the nearest point of the node's box.
 fn box_chord_sq(node: &Node, query: Vector) -> f64 {
     (0..3)
         .map(|axis| {
-            (node.low[axis] - query[axis])
+            let d = (node.low[axis] - query[axis])
                 .max(query[axis] - node.high[axis])
-                .max(0.0)
-                .powi(2)
+                .max(0.0);
+            d * d
         })
         .sum()
 }

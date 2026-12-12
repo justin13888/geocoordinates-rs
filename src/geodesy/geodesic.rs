@@ -2,7 +2,7 @@
 //! re-exported flat from [`geodesy`](super); the module docs there describe
 //! the CRS, sphere, and pole conventions.
 
-use geographiclib_rs::{DirectGeodesic, Geodesic, InverseGeodesic};
+use super::karney::{DirectGeodesic, Geodesic, InverseGeodesic};
 
 #[cfg(doc)]
 use super::ellipsoid::Ellipsoid;

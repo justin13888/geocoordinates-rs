@@ -557,7 +557,7 @@ fn precision_for_accuracy(horizontal_m: f64, representation: Representation) -> 
         | Representation::Maidenhead { .. }
         | Representation::Mgrs { .. } => return None,
     };
-    let places = (-(horizontal_m / meters_per_unit).log10())
+    let places = (-libm::log10(horizontal_m / meters_per_unit))
         .round()
         .clamp(0.0, 8.0);
     Some(places as u8)

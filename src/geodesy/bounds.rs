@@ -1,6 +1,6 @@
 //! [`GeoBounds`], re-exported flat from [`geodesy`](super).
 
-use geographiclib_rs::{DirectGeodesic, Geodesic, InverseGeodesic};
+use super::karney::{DirectGeodesic, Geodesic, InverseGeodesic};
 
 mod arc;
 mod edges;

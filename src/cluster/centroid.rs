@@ -15,8 +15,8 @@ const DEGENERATE_MEAN: f64 = 1e-9;
 /// geodetic latitude and longitude name, which is one vector at a pole and across
 /// the antimeridian whatever the longitude says.
 pub(super) fn normal(point: Coordinate) -> [f64; 3] {
-    let (sin_lat, cos_lat) = point.lat().to_radians().sin_cos();
-    let (sin_lon, cos_lon) = point.lon().to_radians().sin_cos();
+    let (sin_lat, cos_lat) = libm::sincos(point.lat().to_radians());
+    let (sin_lon, cos_lon) = libm::sincos(point.lon().to_radians());
     [cos_lat * cos_lon, cos_lat * sin_lon, sin_lat]
 }
 
@@ -47,18 +47,18 @@ pub(super) fn angle_between(a: [f64; 3], b: [f64; 3]) -> f64 {
         a[0] * b[1] - a[1] * b[0],
     ];
     let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    (cross[0].hypot(cross[1]).hypot(cross[2])).atan2(dot)
+    libm::atan2(libm::hypot(libm::hypot(cross[0], cross[1]), cross[2]), dot)
 }
 
 /// The point on `crs` whose normal is the direction of `sum`, a sum of `count` unit
 /// vectors, or `None` when those vectors cancel and `sum` has no direction.
 pub(super) fn from_sum(sum: [f64; 3], count: u64, crs: Crs) -> Option<Coordinate> {
-    let length = sum[0].hypot(sum[1]).hypot(sum[2]);
+    let length = libm::hypot(libm::hypot(sum[0], sum[1]), sum[2]);
     if length < DEGENERATE_MEAN * count as f64 {
         return None;
     }
-    let lat = sum[2].atan2(sum[0].hypot(sum[1])).to_degrees();
-    let lon = sum[1].atan2(sum[0]).to_degrees();
+    let lat = libm::atan2(sum[2], libm::hypot(sum[0], sum[1])).to_degrees();
+    let lon = libm::atan2(sum[1], sum[0]).to_degrees();
     Some(Coordinate::new(lat, lon, crs).expect("atan2 gives an in-range position"))
 }
 

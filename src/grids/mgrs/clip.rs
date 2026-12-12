@@ -170,7 +170,7 @@ pub(super) fn settle(
     let ((ce, cn), (pe, pn)) = (center.grid(), point.grid());
     // The farthest corner is the one diagonally across from the point's
     // quadrant of the square.
-    let farthest = ((pe - ce).abs() + half).hypot((pn - cn).abs() + half);
+    let farthest = libm::hypot((pe - ce).abs() + half, (pn - cn).abs() + half);
     Some((point, farthest / k_min))
 }
 
@@ -200,7 +200,7 @@ pub(super) fn deepest_owned(
         ];
         for k in 0..s0.len() {
             let g = [(se[k] - s0[k]) / STEP_M, (sn[k] - s0[k]) / STEP_M];
-            let norm = g[0].hypot(g[1]);
+            let norm = libm::hypot(g[0], g[1]);
             // s(y) ≈ s0 + g · (y − x) ≥ 0, scaled to meters.
             planes.push((
                 [g[0] / norm, g[1] / norm],

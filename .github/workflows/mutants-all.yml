@@ -44,6 +44,8 @@ jobs:
         # to be evaluated, else they count as unviable not missed.
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: jdx/mise-action@v2
@@ -80,6 +82,8 @@ jobs:
     if: always()
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: jdx/mise-action@v2
         with:
           version: 2026.9.13

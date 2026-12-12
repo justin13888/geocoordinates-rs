@@ -1,0 +1,4 @@
+[submodule "vendor/geographiclib-rs"]
+	path = vendor/geographiclib-rs
+	url = https://github.com/justin13888/geographiclib-rs.git
+	branch = vendor

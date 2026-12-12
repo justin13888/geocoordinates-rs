@@ -96,7 +96,7 @@ pub fn cross_track_distance_spherical(
     let d13 = angular_distance_rad(start, point);
     let bearing_diff = spherical_bearing_rad(start, point) - spherical_bearing_rad(start, end);
     // `+ 0.0` turns a -0.0 (a point at `start`) into +0.0.
-    let xt = (d13.sin() * bearing_diff.sin()).asin() + 0.0;
+    let xt = libm::asin(libm::sin(d13) * libm::sin(bearing_diff)) + 0.0;
     Ok(Length::from_meters(xt * MEAN_EARTH_RADIUS_M))
 }
 
@@ -152,7 +152,7 @@ pub fn along_track_distance_spherical(
     let x = n_vector(point);
     // `x` projected onto the path's plane has length cos(cross-track angle):
     // zero at a pole of the great circle, which every foot is equally near.
-    if is_parallel(dot(heading, x).hypot(dot(a, x))) {
+    if is_parallel(libm::hypot(dot(heading, x), dot(a, x))) {
         return Err(Error::InvalidValue {
             field: "point",
             detail: "a pole of the path's great circle has no along-track distance".into(),
@@ -306,8 +306,8 @@ pub(super) fn great_circle_crossings(
         return None;
     }
     Some([i, i.map(|v| -v)].map(|x| GreatCircleCrossing {
-        lat: x[2].atan2(x[0].hypot(x[1])).to_degrees(),
-        lon: x[1].atan2(x[0]).to_degrees(),
+        lat: libm::atan2(x[2], libm::hypot(x[0], x[1])).to_degrees(),
+        lon: libm::atan2(x[1], x[0]).to_degrees(),
         forward: is_forward(along_angle(p1, d1, x)) && is_forward(along_angle(p2, d2, x)),
     }))
 }
@@ -331,7 +331,11 @@ pub(super) fn cross(u: Vec3, v: Vec3) -> Vec3 {
 /// The n-vector (unit position vector) of a position on the sphere.
 fn n_vector(p: impl LatLon) -> Vec3 {
     let (phi, lam) = (p.lat().to_radians(), p.lon().to_radians());
-    [phi.cos() * lam.cos(), phi.cos() * lam.sin(), phi.sin()]
+    [
+        libm::cos(phi) * libm::cos(lam),
+        libm::cos(phi) * libm::sin(lam),
+        libm::sin(phi),
+    ]
 }
 
 /// The unit direction of travel leaving `p` on `bearing_deg`.
@@ -342,15 +346,19 @@ fn n_vector(p: impl LatLon) -> Vec3 {
 fn heading(p: impl LatLon, bearing_deg: f64) -> Vec3 {
     let (phi, lam) = (p.lat().to_radians(), p.lon().to_radians());
     let theta = bearing_deg.to_radians();
-    let east = [-lam.sin(), lam.cos(), 0.0];
-    let north = [-phi.sin() * lam.cos(), -phi.sin() * lam.sin(), phi.cos()];
-    [0, 1, 2].map(|k| north[k] * theta.cos() + east[k] * theta.sin())
+    let east = [-libm::sin(lam), libm::cos(lam), 0.0];
+    let north = [
+        -libm::sin(phi) * libm::cos(lam),
+        -libm::sin(phi) * libm::sin(lam),
+        libm::cos(phi),
+    ];
+    [0, 1, 2].map(|k| north[k] * libm::cos(theta) + east[k] * libm::sin(theta))
 }
 
 /// The signed angle, in radians `[-π, π]`, travelled from `p` heading `d` to
 /// reach `x` along their great circle (negative when `x` lies behind).
 fn along_angle(p: Vec3, d: Vec3, x: Vec3) -> f64 {
-    dot(d, x).atan2(dot(p, x))
+    libm::atan2(dot(d, x), dot(p, x))
 }
 
 /// Whether two unit vectors whose cross product has length `sin_angle` are
@@ -397,9 +405,10 @@ fn spherical_bearing_rad(a: impl LatLon, b: impl LatLon) -> f64 {
     let phi1 = a.lat().to_radians();
     let phi2 = b.lat().to_radians();
     let d_lon = (b.lon() - a.lon()).to_radians();
-    let y = d_lon.sin() * phi2.cos();
-    let x = phi1.cos() * phi2.sin() - phi1.sin() * phi2.cos() * d_lon.cos();
-    y.atan2(x)
+    let y = libm::sin(d_lon) * libm::cos(phi2);
+    let x =
+        libm::cos(phi1) * libm::sin(phi2) - libm::sin(phi1) * libm::cos(phi2) * libm::cos(d_lon);
+    libm::atan2(y, x)
 }
 
 /// Angular distance on a sphere, in radians (haversine).
@@ -408,8 +417,11 @@ fn angular_distance_rad(a: impl LatLon, b: impl LatLon) -> f64 {
     let phi2 = b.lat().to_radians();
     let d_phi = (b.lat() - a.lat()).to_radians();
     let d_lon = (b.lon() - a.lon()).to_radians();
-    let h = (d_phi / 2.0).sin().powi(2) + phi1.cos() * phi2.cos() * (d_lon / 2.0).sin().powi(2);
-    2.0 * h.sqrt().atan2((1.0 - h).max(0.0).sqrt())
+    let sin_half_d_phi = libm::sin(d_phi / 2.0);
+    let sin_half_d_lon = libm::sin(d_lon / 2.0);
+    let h = sin_half_d_phi * sin_half_d_phi
+        + libm::cos(phi1) * libm::cos(phi2) * sin_half_d_lon * sin_half_d_lon;
+    2.0 * libm::atan2(h.sqrt(), (1.0 - h).max(0.0).sqrt())
 }
 
 #[cfg(test)]

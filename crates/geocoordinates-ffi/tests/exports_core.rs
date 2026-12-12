@@ -7,6 +7,9 @@
 //! the core crate produces today, so a behaviour change in the mirror or the
 //! core shows up here as a failing assertion.
 
+// Test references may use `std`'s platform maths (see `clippy.toml`).
+#![allow(clippy::disallowed_methods)]
+
 use geocoordinates_ffi::*;
 
 /// Reference triple from `src/test_support.rs`, `(lat, lon)`.

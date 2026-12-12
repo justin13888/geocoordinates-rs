@@ -172,6 +172,13 @@ workflows and registry setup.
 - [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) — code coverage
 - Python 3.11 or later as `python3` — the gate scripts and `version-check` (which reads TOML with `tomllib`)
 
+The Karney geodesic compiles from the git submodule `vendor/geographiclib-rs`, so a clone
+without it does not build. Clone with `--recursive`, or fetch it in an existing clone:
+
+```bash
+git submodule update --init
+```
+
 Everything else is pinned in [`.mise.toml`](https://github.com/justin13888/geocoordinates-rs/blob/master/.mise.toml) and provisioned for you:
 
 ```bash
@@ -216,6 +223,8 @@ mise run check   # fmt-check + clippy + tests
 | `mise run map-test`         | Tests and doctests for the `map` feature alone, and with `geojson` for its layers |
 | `mise run geotag-test`      | Tests and doctests for the `geotag` feature alone, and with `gpx` for its golden track |
 | `mise run privacy-test`     | Tests and doctests for the `privacy` feature alone, and with `h3`, `s2` and `serde` |
+| `mise run golden`           | Every deterministic API family hashes to the pins in `tests/golden/hashes.txt` on this target (CI: x86_64 Linux and aarch64 macOS) |
+| `mise run golden-wasm`      | The same hashes on wasm32-wasip1 under wasmtime                      |
 | `mise run msrv`             | Build and test on the declared MSRV and each feature exception       |
 | `mise run coverage`         | Coverage report; fails under the line floor in `.coverage-baseline`  |
 | `mise run coverage-ratchet` | Fails if the floor in `.coverage-baseline` falls below `origin/master`'s |

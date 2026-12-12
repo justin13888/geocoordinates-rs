@@ -79,7 +79,7 @@ impl KrugerSeries {
     /// transverse Mercator forward uses. Infinite at a pole.
     pub(crate) fn conformal_tan(self, phi: f64) -> f64 {
         let e = self.eccentricity();
-        (phi.sin().atanh() - e * (e * phi.sin()).atanh()).sinh()
+        libm::sinh(libm::atanh(libm::sin(phi)) - e * libm::atanh(e * libm::sin(phi)))
     }
 
     /// Isometric latitude `ψ` of geodetic latitude `phi` (radians), finite and
@@ -87,7 +87,7 @@ impl KrugerSeries {
     /// `atanh(sin φ)` does not).
     pub(crate) fn isometric_latitude(self, phi: f64) -> f64 {
         let e = self.eccentricity();
-        phi.tan().asinh() - e * (e * phi.sin()).atanh()
+        libm::asinh(libm::tan(phi)) - e * libm::atanh(e * libm::sin(phi))
     }
 
     /// Geodetic latitude of conformal latitude `chi` (radians).
@@ -136,8 +136,8 @@ fn sum_complex(coefficients: [f64; 4], sign: f64, xi: f64, eta: f64) -> (f64, f6
     for (j, c) in (1..=4u8).zip(coefficients) {
         let k = 2.0 * f64::from(j);
         let c = sign * c;
-        out_xi += c * (k * xi).sin() * (k * eta).cosh();
-        out_eta += c * (k * xi).cos() * (k * eta).sinh();
+        out_xi += c * libm::sin(k * xi) * libm::cosh(k * eta);
+        out_eta += c * libm::cos(k * xi) * libm::sinh(k * eta);
     }
     (out_xi, out_eta)
 }
@@ -146,7 +146,7 @@ fn sum_complex(coefficients: [f64; 4], sign: f64, xi: f64, eta: f64) -> (f64, f6
 fn sum_sin(coefficients: [f64; 4], x: f64) -> f64 {
     let mut sum = 0.0;
     for (j, c) in (1..=4u8).zip(coefficients) {
-        sum += c * (2.0 * f64::from(j) * x).sin();
+        sum += c * libm::sin(2.0 * f64::from(j) * x);
     }
     sum
 }

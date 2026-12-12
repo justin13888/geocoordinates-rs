@@ -10,3 +10,40 @@ avoid-breaking-exported-api = false
 # pointer's width; this covers the crate's largest public `Copy` type
 # (`cluster::MapCluster`, 112 bytes on a 64-bit target) with room to grow.
 trivial-copy-size-limit = 256
+
+# Every result must be bit-identical on every target (STABILIZATION.md, G59).
+# `std`'s float transcendentals call the platform's C
+# libm (glibc, Apple libSystem, bionic, the MSVC CRT), and those differ in the
+# last bit, so the crate calls the pure-Rust `libm` crate instead, which gives
+# the same bits everywhere. `sqrt`, `mul_add`, rounding and arithmetic are
+# correctly rounded by IEEE 754 and stay on `std`; `powi` is not (LLVM lowers it
+# to a target-dependent multiply chain), so it is disallowed too. Unit tests may
+# still call `std` (see `src/lib.rs`).
+disallowed-methods = [
+    { path = "f64::sin", reason = "platform libm; use `libm::sin`" },
+    { path = "f64::cos", reason = "platform libm; use `libm::cos`" },
+    { path = "f64::tan", reason = "platform libm; use `libm::tan`" },
+    { path = "f64::sin_cos", reason = "platform libm; use `libm::sincos`" },
+    { path = "f64::asin", reason = "platform libm; use `libm::asin`" },
+    { path = "f64::acos", reason = "platform libm; use `libm::acos`" },
+    { path = "f64::atan", reason = "platform libm; use `libm::atan`" },
+    { path = "f64::atan2", reason = "platform libm; use `libm::atan2`" },
+    { path = "f64::sinh", reason = "platform libm; use `libm::sinh`" },
+    { path = "f64::cosh", reason = "platform libm; use `libm::cosh`" },
+    { path = "f64::tanh", reason = "platform libm; use `libm::tanh`" },
+    { path = "f64::asinh", reason = "platform libm; use `libm::asinh`" },
+    { path = "f64::acosh", reason = "platform libm; use `libm::acosh`" },
+    { path = "f64::atanh", reason = "platform libm; use `libm::atanh`" },
+    { path = "f64::exp", reason = "platform libm; use `libm::exp`" },
+    { path = "f64::exp2", reason = "platform libm; use `libm::exp2`" },
+    { path = "f64::exp_m1", reason = "platform libm; use `libm::expm1`" },
+    { path = "f64::ln", reason = "platform libm; use `libm::log`" },
+    { path = "f64::ln_1p", reason = "platform libm; use `libm::log1p`" },
+    { path = "f64::log", reason = "platform libm; use `libm::log` over `libm::log` of the base" },
+    { path = "f64::log2", reason = "platform libm; use `libm::log2`" },
+    { path = "f64::log10", reason = "platform libm; use `libm::log10`" },
+    { path = "f64::powf", reason = "platform libm; use `libm::pow`" },
+    { path = "f64::powi", reason = "target-dependent multiply chain; use `libm::pow` or explicit products" },
+    { path = "f64::cbrt", reason = "platform libm; use `libm::cbrt`" },
+    { path = "f64::hypot", reason = "platform libm; use `libm::hypot`" },
+]

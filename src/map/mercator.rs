@@ -78,7 +78,7 @@ pub(super) fn check_tile_px(tile_px: f64) -> Result<()> {
 fn world_px(zoom: f64, tile_px: f64) -> Result<f64> {
     check_zoom("zoom", zoom)?;
     check_tile_px(tile_px)?;
-    Ok(tile_px * zoom.exp2())
+    Ok(tile_px * libm::exp2(zoom))
 }
 
 /// A point on Web Mercator (EPSG:3857): easting and northing in meters on a sphere
@@ -179,7 +179,7 @@ impl WebMercator {
         // atanh(sin φ) is ln(tan(π/4 + φ/2)). Projected by magnitude, so the two
         // hemispheres mirror bit for bit.
         let lat = point.lat().abs().min(MAX_LATITUDE);
-        let y_m = (RADIUS_M * lat.to_radians().sin().atanh())
+        let y_m = (RADIUS_M * libm::atanh(libm::sin(lat.to_radians())))
             .min(HALF_WORLD_M)
             .copysign(point.lat());
         Self {
@@ -203,7 +203,7 @@ impl WebMercator {
     #[must_use]
     pub fn to_coordinate(self) -> Coordinate {
         let lon = (self.x_m / RADIUS_M).to_degrees().clamp(-180.0, 180.0);
-        let lat = (self.y_m / RADIUS_M).sinh().atan().to_degrees();
+        let lat = libm::atan(libm::sinh(self.y_m / RADIUS_M)).to_degrees();
         Coordinate::new(lat, lon, self.crs)
             .expect("a point on the square world is a valid position")
     }

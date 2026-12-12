@@ -1,0 +1,13 @@
+# Pinned FNV-1a hashes of each golden family's transcript (see `main.rs`).
+# x86_64 Linux, aarch64 macOS and wasm32 (wasmtime) must all compute these.
+core 3fd9b0305cdd4ab5
+china 139f02fa1dfe814e
+geodesy 480a5d9000ce43e3
+grids fc739d6abe4ceabc
+h3 c08373030b0b9969
+map 04a3a1f9184db25c
+cluster 1d5fccf4a28cb00e
+index ebcf294e5d6ff401
+geotag 1e60d1d4f4b6dba5
+privacy 067105f16f45aa60
+privacy_h3 4a41e1b359541ba0

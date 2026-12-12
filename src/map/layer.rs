@@ -268,7 +268,7 @@ mod tests {
     // 0), the lone point only its `point_id`. Positions are `[lon, lat]`.
     const GOLDEN_WGS84: &str = concat!(
         r#"{"type":"FeatureCollection","features":["#,
-        r#"{"type":"Feature","geometry":{"type":"Point","coordinates":[116.3975,39.9087]},"#,
+        r#"{"type":"Feature","geometry":{"type":"Point","coordinates":[116.39750000000002,39.90870000000001]},"#,
         r#""id":17179869184,"properties":{"cluster":true,"cluster_id":17179869184,"#,
         r#""point_count":2,"point_count_abbreviated":2}},"#,
         r#"{"type":"Feature","geometry":{"type":"Point","coordinates":[121.4737,31.2304]},"#,
@@ -277,7 +277,7 @@ mod tests {
     // The same layer for a GCJ-02 basemap: only the positions move.
     const GOLDEN_GCJ02: &str = concat!(
         r#"{"type":"FeatureCollection","features":["#,
-        r#"{"type":"Feature","geometry":{"type":"Point","coordinates":[116.40374357265176,39.91010349934476]},"#,
+        r#"{"type":"Feature","geometry":{"type":"Point","coordinates":[116.40374357265179,39.910103499344764]},"#,
         r#""id":17179869184,"properties":{"cluster":true,"cluster_id":17179869184,"#,
         r#""point_count":2,"point_count_abbreviated":2}},"#,
         r#"{"type":"Feature","geometry":{"type":"Point","coordinates":[121.47822305927693,31.22845773757727]},"#,

@@ -6,6 +6,11 @@
 # Each one carries its written argument. A mutant that merely lacks a test does
 # not belong here: kill it with a behaviour-named test instead, and never
 # exclude a whole file or function to make a run pass.
+#
+# The one whole-tree exclusion is third-party code: the vendored Karney geodesic
+# (`vendor/geographiclib-rs`, mounted by `src/geodesy/karney.rs`) is upstream's,
+# tested by upstream's own suite, and not this crate's to mutate.
+exclude_globs = ["vendor/**"]
 exclude_re = [
     # The FFI mirror of `ParseErrorKind` maps each core kind to its namesake and
     # sends any kind added later through a wildcard arm to `Syntax`, which

@@ -166,7 +166,7 @@ impl Ecef {
     pub fn try_to_coordinate(self, crs: Crs) -> Result<Coordinate> {
         let ellipsoid = ellipsoid_of_argument(crs, "crs")?;
         let (lat, h) = geodetic_latitude_and_height(self, ellipsoid);
-        let lon = self.y_m.atan2(self.x_m).to_degrees();
+        let lon = libm::atan2(self.y_m, self.x_m).to_degrees();
         Coordinate::new(lat.to_degrees(), lon, crs)?.with_height(Height::Ellipsoidal(h))
     }
 
@@ -201,14 +201,14 @@ impl Ecef {
         let lambda = coord.lon().to_radians();
         let a = ellipsoid.semi_major().meters();
         let e2 = ellipsoid.eccentricity_sq();
-        let sin_phi = phi.sin();
-        let cos_phi = phi.cos();
+        let sin_phi = libm::sin(phi);
+        let cos_phi = libm::cos(phi);
         let n = a / (1.0 - e2 * sin_phi * sin_phi).sqrt();
         // Finite: a valid coordinate's height is finite, `n` is bounded by the
         // ellipsoid, and each product scales by a sine or cosine.
         Ok(Ecef::from_valid(
-            (n + h) * cos_phi * lambda.cos(),
-            (n + h) * cos_phi * lambda.sin(),
+            (n + h) * cos_phi * libm::cos(lambda),
+            (n + h) * cos_phi * libm::sin(lambda),
             (n * (1.0 - e2) + h) * sin_phi,
         ))
     }
@@ -222,7 +222,7 @@ impl Ecef {
 /// GeographicLib (MIT licence), itself Vermeille's 2002 closed-form solution
 /// with Karney's guards against cancellation and underflow.
 fn geodetic_latitude_and_height(p: Ecef, ellipsoid: Ellipsoid) -> (f64, f64) {
-    let r = p.x_m.hypot(p.y_m);
+    let r = libm::hypot(p.x_m, p.y_m);
     let (lat, h) = vermeille(r, p.z_m, ellipsoid);
     if h.is_finite() {
         (lat, h)
@@ -230,7 +230,7 @@ fn geodetic_latitude_and_height(p: Ecef, ellipsoid: Ellipsoid) -> (f64, f64) {
         // The closed form's eighth powers overflow somewhere past 1e40 m.
         // That far out the Earth is a point: the distance to its center is
         // the height to round-off, and the direction is the latitude.
-        (p.z_m.atan2(r), r.hypot(p.z_m))
+        (libm::atan2(p.z_m, r), libm::hypot(r, p.z_m))
     }
 }
 
@@ -251,8 +251,8 @@ fn vermeille(r: f64, z: f64, ellipsoid: Ellipsoid) -> (f64, f64) {
         // equator, on the side of z's sign.
         let zz = ((e4 - pp) / e2m).sqrt();
         let xx = pp.sqrt();
-        let hh = zz.hypot(xx);
-        let lat = zz.atan2(xx);
+        let hh = libm::hypot(zz, xx);
+        let lat = libm::atan2(zz, xx);
         let h = -a * e2m * hh / e2;
         return (if z < 0.0 { -lat } else { lat }, h);
     }
@@ -266,12 +266,12 @@ fn vermeille(r: f64, z: f64, ellipsoid: Ellipsoid) -> (f64, f64) {
         // Take the root's sign that maximizes |t³|, avoiding cancellation.
         let t3 = s + r3;
         let t3 = t3 + disc.sqrt().copysign(t3);
-        let t = t3.cbrt();
+        let t = libm::cbrt(t3);
         rr + t + if t == 0.0 { 0.0 } else { r2 / t }
     } else {
         // Three real roots: take the one that avoids cancellation.
-        let ang = (-disc).sqrt().atan2(-(s + r3));
-        rr + 2.0 * rr * (ang / 3.0).cos()
+        let ang = libm::atan2((-disc).sqrt(), -(s + r3));
+        rr + 2.0 * rr * libm::cos(ang / 3.0)
     };
     let v = (u * u + e4 * q).sqrt();
     // u + v, rearranged when u is negative to avoid cancellation. (u is never
@@ -284,8 +284,8 @@ fn vermeille(r: f64, z: f64, ellipsoid: Ellipsoid) -> (f64, f64) {
     let w = (e2 * (uv - q) / (2.0 * v)).max(0.0);
     let k = uv / ((uv + w * w).sqrt() + w);
     let k2 = k + e2;
-    let lat = (z / k).atan2(r / k2);
-    let h = (1.0 - e2m / k) * (k * r / k2).hypot(z);
+    let lat = libm::atan2(z / k, r / k2);
+    let h = (1.0 - e2m / k) * libm::hypot(k * r / k2, z);
     (lat, h)
 }
 

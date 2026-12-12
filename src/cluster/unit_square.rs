@@ -11,8 +11,8 @@ pub(crate) fn unit_x(lon: f64) -> f64 {
 /// `lat` as a fraction of the world's height, top edge 0, bottom edge 1, clamped to
 /// the square, so a pole lands on its edge.
 pub(crate) fn unit_y(lat: f64) -> f64 {
-    let sin = lat.to_radians().sin();
-    let y = 0.5 - ((1.0 + sin) / (1.0 - sin)).ln() / (4.0 * std::f64::consts::PI);
+    let sin = libm::sin(lat.to_radians());
+    let y = 0.5 - libm::log((1.0 + sin) / (1.0 - sin)) / (4.0 * std::f64::consts::PI);
     y.clamp(0.0, 1.0)
 }
 
@@ -32,8 +32,5 @@ pub(crate) fn lon_at(x: f64) -> f64 {
 /// The latitude at the unit-square row `y`, which lies in `[0, 1]`.
 #[cfg(feature = "map")]
 pub(crate) fn lat_at(y: f64) -> f64 {
-    (std::f64::consts::PI * (1.0 - 2.0 * y))
-        .sinh()
-        .atan()
-        .to_degrees()
+    libm::atan(libm::sinh(std::f64::consts::PI * (1.0 - 2.0 * y))).to_degrees()
 }

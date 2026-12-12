@@ -154,8 +154,8 @@ impl Aer {
     /// ```
     #[must_use]
     pub fn to_enu(self) -> Enu {
-        let (sin_az, cos_az) = self.azimuth_deg.to_radians().sin_cos();
-        let (sin_el, cos_el) = self.elevation_deg.to_radians().sin_cos();
+        let (sin_az, cos_az) = libm::sincos(self.azimuth_deg.to_radians());
+        let (sin_el, cos_el) = libm::sincos(self.elevation_deg.to_radians());
         let r = self.range.meters();
         // Each component is at most `r`, so finite.
         let (mut east_m, mut north_m, mut up_m) =

@@ -190,8 +190,26 @@ fn poly(factors: &[f64], x: f64) -> f64 {
     factors
         .iter()
         .enumerate()
-        .map(|(i, f)| f * x.powi(i as i32))
+        .map(|(i, f)| f * int_pow(x, i))
         .sum()
+}
+
+/// `x` to the non-negative integer power `n` by square-and-multiply: the same
+/// sequence of IEEE multiplications as `f64::powi`, so the pinned
+/// [`MAX_NORTHING_M`] edge is reproduced bit for bit, but written out so the
+/// result does not depend on the target's `powi` lowering. The loop runs once
+/// per significant bit of `n`; the square left over after the last one is
+/// never read.
+fn int_pow(x: f64, n: usize) -> f64 {
+    let mut acc = 1.0;
+    let mut square = x;
+    for bit in 0..usize::BITS - n.leading_zeros() {
+        if (n >> bit) & 1 == 1 {
+            acc *= square;
+        }
+        square *= square;
+    }
+    acc
 }
 
 /// A Baidu Web Mercator position, in projected meters.

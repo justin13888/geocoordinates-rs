@@ -127,7 +127,7 @@ impl Viewport {
 
     /// The size of the world, in pixels, at `zoom`.
     fn world_px(self, zoom: f64) -> f64 {
-        self.tile_px * zoom.exp2()
+        self.tile_px * libm::exp2(zoom)
     }
 }
 
@@ -281,7 +281,7 @@ pub fn fit_bounds(
     let (west, span) = columns_of(bounds);
     let (top, bottom) = (unit_y(bounds.north()), unit_y(bounds.south()));
     // A zero extent leaves its axis unlimited, so the other axis or `max_zoom` decides.
-    let zoom_for = |free: f64, extent: f64| (free / (extent * viewport.tile_px)).log2();
+    let zoom_for = |free: f64, extent: f64| libm::log2(free / (extent * viewport.tile_px));
     let zoom = zoom_for(free_w, span)
         .min(zoom_for(free_h, bottom - top))
         .min(max_zoom)

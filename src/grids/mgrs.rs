@@ -373,7 +373,7 @@ const BAND_EQUATOR: usize = 10;
 
 /// Scale factor (meters per least-significant digit) for `digits` digits.
 fn digit_scale(digits: u32) -> f64 {
-    10f64.powi(5 - digits as i32)
+    libm::pow(10.0, f64::from(5 - digits as i32))
 }
 
 /// The zero-padded within-square easting/northing digit pair (empty at 100 km

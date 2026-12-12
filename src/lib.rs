@@ -82,6 +82,11 @@
 //! records that decision.
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
+// `clippy.toml` disallows `std`'s platform float maths so every result is
+// bit-identical across targets. Unit tests compute reference values within a
+// tolerance and may use it; the library itself (linted without `cfg(test)`)
+// may not.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod approx;
 mod convert; // runtime CRS dispatch (`Coordinate::try_to_crs`)
