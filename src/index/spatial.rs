@@ -89,10 +89,10 @@ impl Model {
 
     /// The unit vector of `point`'s reduced latitude and longitude.
     fn unit_vector(&self, point: Coordinate) -> [f64; 3] {
-        let (sin_lat, cos_lat) = point.lat().to_radians().sin_cos();
-        let (sin_lon, cos_lon) = point.lon().to_radians().sin_cos();
+        let (sin_lat, cos_lat) = libm::sincos(point.lat().to_radians());
+        let (sin_lon, cos_lon) = libm::sincos(point.lon().to_radians());
         let z = (1.0 - self.flattening) * sin_lat;
-        let scale = z.hypot(cos_lat);
+        let scale = libm::hypot(z, cos_lat);
         [
             cos_lat / scale * cos_lon,
             cos_lat / scale * sin_lon,
@@ -106,7 +106,8 @@ impl Model {
         if half_angle >= std::f64::consts::FRAC_PI_2 {
             return f64::INFINITY;
         }
-        (2.0 * half_angle.sin()).powi(2) * (1.0 + CHORD_SLACK_REL) + CHORD_SLACK_ABS
+        let chord = 2.0 * libm::sin(half_angle);
+        chord * chord * (1.0 + CHORD_SLACK_REL) + CHORD_SLACK_ABS
     }
 
     fn distance_m(&self, a: Coordinate, b: Coordinate) -> f64 {

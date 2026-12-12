@@ -52,11 +52,11 @@ fn fast_bound_m(lon: f64) -> f64 {
 /// not range-checked.
 fn gcj_to_bd(lat: f64, lon: f64) -> (f64, f64) {
     let (x, y) = (lon, lat);
-    let z = (x * x + y * y).sqrt() + BD_R_FACTOR * (y * X_PI).sin();
-    let theta = y.atan2(x) + BD_THETA_FACTOR * (x * X_PI).cos();
+    let z = (x * x + y * y).sqrt() + BD_R_FACTOR * libm::sin(y * X_PI);
+    let theta = libm::atan2(y, x) + BD_THETA_FACTOR * libm::cos(x * X_PI);
     (
-        z * theta.sin() + BD_DLAT,
-        wrap_lon(z * theta.cos() + BD_DLON),
+        z * libm::sin(theta) + BD_DLAT,
+        wrap_lon(z * libm::cos(theta) + BD_DLON),
     )
 }
 
@@ -65,9 +65,9 @@ fn gcj_to_bd(lat: f64, lon: f64) -> (f64, f64) {
 fn bd_to_gcj(lat: f64, lon: f64) -> (f64, f64) {
     let x = lon - BD_DLON;
     let y = lat - BD_DLAT;
-    let z = (x * x + y * y).sqrt() - BD_R_FACTOR * (y * X_PI).sin();
-    let theta = y.atan2(x) - BD_THETA_FACTOR * (x * X_PI).cos();
-    (z * theta.sin(), wrap_lon(z * theta.cos()))
+    let z = (x * x + y * y).sqrt() - BD_R_FACTOR * libm::sin(y * X_PI);
+    let theta = libm::atan2(y, x) - BD_THETA_FACTOR * libm::cos(x * X_PI);
+    (z * libm::sin(theta), wrap_lon(z * libm::cos(theta)))
 }
 
 /// Range-check a computed latitude, naming `operation` and the input point

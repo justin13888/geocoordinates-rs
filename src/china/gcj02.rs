@@ -54,18 +54,18 @@ pub(crate) const FAST_BOUND_M: f64 = 6.0;
 /// Raw GCJ offset polynomial in latitude, evaluated on `(lon − 105, lat − 35)`.
 fn transform_lat(x: f64, y: f64) -> f64 {
     let mut ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * x.abs().sqrt();
-    ret += (20.0 * (6.0 * x * PI).sin() + 20.0 * (2.0 * x * PI).sin()) * 2.0 / 3.0;
-    ret += (20.0 * (y * PI).sin() + 40.0 * (y / 3.0 * PI).sin()) * 2.0 / 3.0;
-    ret += (160.0 * (y / 12.0 * PI).sin() + 320.0 * (y * PI / 30.0).sin()) * 2.0 / 3.0;
+    ret += (20.0 * libm::sin(6.0 * x * PI) + 20.0 * libm::sin(2.0 * x * PI)) * 2.0 / 3.0;
+    ret += (20.0 * libm::sin(y * PI) + 40.0 * libm::sin(y / 3.0 * PI)) * 2.0 / 3.0;
+    ret += (160.0 * libm::sin(y / 12.0 * PI) + 320.0 * libm::sin(y * PI / 30.0)) * 2.0 / 3.0;
     ret
 }
 
 /// Raw GCJ offset polynomial in longitude, evaluated on `(lon − 105, lat − 35)`.
 fn transform_lon(x: f64, y: f64) -> f64 {
     let mut ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * x.abs().sqrt();
-    ret += (20.0 * (6.0 * x * PI).sin() + 20.0 * (2.0 * x * PI).sin()) * 2.0 / 3.0;
-    ret += (20.0 * (x * PI).sin() + 40.0 * (x / 3.0 * PI).sin()) * 2.0 / 3.0;
-    ret += (150.0 * (x / 12.0 * PI).sin() + 300.0 * (x / 30.0 * PI).sin()) * 2.0 / 3.0;
+    ret += (20.0 * libm::sin(6.0 * x * PI) + 20.0 * libm::sin(2.0 * x * PI)) * 2.0 / 3.0;
+    ret += (20.0 * libm::sin(x * PI) + 40.0 * libm::sin(x / 3.0 * PI)) * 2.0 / 3.0;
+    ret += (150.0 * libm::sin(x / 12.0 * PI) + 300.0 * libm::sin(x / 30.0 * PI)) * 2.0 / 3.0;
     ret
 }
 
@@ -78,11 +78,12 @@ fn delta(lat: f64, lon: f64) -> (f64, f64) {
     let d_lon_raw = transform_lon(x, y);
 
     let rad_lat = lat.to_radians();
-    let magic = 1.0 - EE * rad_lat.sin().powi(2);
+    let sin_lat = libm::sin(rad_lat);
+    let magic = 1.0 - EE * (sin_lat * sin_lat);
     let sqrt_magic = magic.sqrt();
 
     let d_lat = (d_lat_raw * 180.0) / ((GCJ_A * (1.0 - EE)) / (magic * sqrt_magic) * PI);
-    let d_lon = (d_lon_raw * 180.0) / (GCJ_A / sqrt_magic * rad_lat.cos() * PI);
+    let d_lon = (d_lon_raw * 180.0) / (GCJ_A / sqrt_magic * libm::cos(rad_lat) * PI);
     (d_lat, d_lon)
 }
 

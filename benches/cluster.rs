@@ -53,7 +53,7 @@ fn main() -> geocoordinates::Result<()> {
         let cities: Vec<(f64, f64)> = (0..CITIES)
             .map(|_| {
                 (
-                    (2.0 * rng.unit() - 1.0).asin().to_degrees() * 0.8,
+                    libm::asin(2.0 * rng.unit() - 1.0).to_degrees() * 0.8,
                     360.0 * rng.unit() - 180.0,
                 )
             })

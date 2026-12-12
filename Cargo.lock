@@ -393,6 +393,7 @@ dependencies = [
  "gpx",
  "h3o",
  "kml",
+ "libm",
  "proptest",
  "s2",
  "serde",

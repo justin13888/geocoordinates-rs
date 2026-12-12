@@ -98,7 +98,7 @@ pub fn rhumb_distance(a: impl LatLon, b: impl LatLon) -> Result<Length> {
     );
     let q = meridian_scale(series, psi1, psi2);
     Ok(Length::from_meters(
-        q * (psi2 - psi1).hypot(shortest_d_lon(a, b)),
+        q * libm::hypot(psi2 - psi1, shortest_d_lon(a, b)),
     ))
 }
 
@@ -162,7 +162,7 @@ pub fn rhumb_bearing(a: impl LatLon, b: impl LatLon) -> Result<f64> {
     let d_psi = series.isometric_latitude(b.lat().to_radians())
         - series.isometric_latitude(a.lat().to_radians());
     Ok(normalize_degrees(
-        shortest_d_lon(a, b).atan2(d_psi).to_degrees(),
+        libm::atan2(shortest_d_lon(a, b), d_psi).to_degrees(),
     ))
 }
 
@@ -245,7 +245,7 @@ pub fn rhumb_destination(
         let half_turn = if over_a_pole { 180.0 } else { 0.0 };
         return finish(latitude_deg_of(series, mu2), lon1 + half_turn, start.crs());
     }
-    let (sin_a, cos_a) = bearing.to_radians().sin_cos();
+    let (sin_a, cos_a) = libm::sincos(bearing.to_radians());
     let mu2 = mu1 + meters * cos_a / series.rect_a;
     // Only a line heading poleward can reach a pole: a start already within
     // the tolerance band may still leave it southward, or stay put.
@@ -287,7 +287,7 @@ fn touches_a_pole(a: impl LatLon, b: impl LatLon) -> bool {
 
 /// Rectifying latitude `μ` of geodetic latitude `phi` (radians).
 fn rectifying_latitude(series: KrugerSeries, phi: f64) -> f64 {
-    series.rectifying_from_conformal(series.isometric_latitude(phi).sinh().atan())
+    series.rectifying_from_conformal(libm::atan(libm::sinh(series.isometric_latitude(phi))))
 }
 
 /// Geodetic latitude, in degrees, of rectifying latitude `mu` (radians), with
@@ -323,26 +323,29 @@ fn travel_north(mu: f64) -> (f64, bool) {
 /// arcs), so `q` stays accurate on an almost east-west line; on an exactly
 /// east-west one it is its limit, the radius of the parallel `ν·cos φ`.
 fn meridian_scale(series: KrugerSeries, psi1: f64, psi2: f64) -> f64 {
-    let (t1, t2) = (psi1.sinh(), psi2.sinh());
+    let (t1, t2) = (libm::sinh(psi1), libm::sinh(psi2));
     let d_psi = psi2 - psi1;
     if d_psi == 0.0 {
         // dM/dψ = A · dμ/dχ · dχ/dψ, with dχ/dψ = sech ψ = cos χ.
-        let chi = t1.atan();
+        let chi = libm::atan(t1);
         let mut d_mu_d_chi = 1.0;
         for (j, alpha) in (1..=4u8).zip(&series.alpha) {
             let j = f64::from(j);
-            d_mu_d_chi += 2.0 * j * alpha * (2.0 * j * chi).cos();
+            d_mu_d_chi += 2.0 * j * alpha * libm::cos(2.0 * j * chi);
         }
-        return series.rect_a * chi.cos() * d_mu_d_chi;
+        return series.rect_a * libm::cos(chi) * d_mu_d_chi;
     }
-    let (chi1, chi2) = (t1.atan(), t2.atan());
+    let (chi1, chi2) = (libm::atan(t1), libm::atan(t2));
     // tan Δχ = (t₂ − t₁) / (1 + t₁t₂), with sinh ψ₂ − sinh ψ₁ in product form.
-    let d_chi = (2.0 * (0.5 * (psi1 + psi2)).cosh() * (0.5 * d_psi).sinh()).atan2(1.0 + t1 * t2);
+    let d_chi = libm::atan2(
+        2.0 * libm::cosh(0.5 * (psi1 + psi2)) * libm::sinh(0.5 * d_psi),
+        1.0 + t1 * t2,
+    );
     // Δμ = Δχ + Σ αⱼ (sin 2jχ₂ − sin 2jχ₁), each difference in product form.
     let mut d_mu = d_chi;
     for (j, alpha) in (1..=4u8).zip(&series.alpha) {
         let j = f64::from(j);
-        d_mu += 2.0 * alpha * (j * (chi1 + chi2)).cos() * (j * d_chi).sin();
+        d_mu += 2.0 * alpha * libm::cos(j * (chi1 + chi2)) * libm::sin(j * d_chi);
     }
     series.rect_a * d_mu / d_psi
 }

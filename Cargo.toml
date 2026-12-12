@@ -87,6 +87,10 @@ trivially_copy_pass_by_ref = "deny"
 [dependencies]
 serde = { version = "1.0.228", features = ["derive"], optional = true }
 thiserror = "2.0.18"
+# Every transcendental (sin, atan2, exp, ...) goes through this pure-Rust port of
+# musl's libm rather than `std`, which calls the platform's C library, so every
+# result is bit-identical on every target. `clippy.toml` disallows the `std` forms.
+libm = "0.2.16"
 geographiclib-rs = { version = "0.2", default-features = false } # Karney geodesic engine
 
 # Interchange-format parsers (feature-gated — see [features]).

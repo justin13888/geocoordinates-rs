@@ -119,7 +119,7 @@ impl AngleStyle {
 /// Round DMS seconds to `p` places, carrying 60″ → minute and 60′ → degree so a
 /// boundary value renders `1°00′00″`, never `0°59′60″` or `0°60′00″`.
 fn round_carry_dms(degrees: u16, minutes: u8, seconds: f64, p: u8) -> (u16, u8, f64) {
-    let factor = 10f64.powi(i32::from(p));
+    let factor = libm::pow(10.0, f64::from(p));
     let mut sec = (seconds * factor).round() / factor;
     let mut min = minutes;
     let mut deg = degrees;
@@ -136,7 +136,7 @@ fn round_carry_dms(degrees: u16, minutes: u8, seconds: f64, p: u8) -> (u16, u8, 
 
 /// Round DDM minutes to `p` places, carrying 60′ → degree.
 fn round_carry_ddm(degrees: u16, minutes: f64, p: u8) -> (u16, f64) {
-    let factor = 10f64.powi(i32::from(p));
+    let factor = libm::pow(10.0, f64::from(p));
     let mut min = (minutes * factor).round() / factor;
     let mut deg = degrees;
     if min >= 60.0 {

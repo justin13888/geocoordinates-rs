@@ -386,7 +386,7 @@ impl Precision {
 /// degree.
 fn geohash_min_height_m(length: u8) -> f64 {
     let latitude_bits = 5 * i32::from(length) / 2;
-    180.0 / 2_f64.powi(latitude_bits) * MIN_METERS_PER_DEGREE_LATITUDE
+    180.0 / libm::scalbn(1.0, latitude_bits) * MIN_METERS_PER_DEGREE_LATITUDE
 }
 
 /// Snaps `coord` to the centre of the cell of `precision` that holds it.

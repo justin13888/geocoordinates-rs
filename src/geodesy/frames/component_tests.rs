@@ -89,8 +89,9 @@ fn aer_at_the_largest_range_converts_to_a_valid_enu() {
             let rebuilt = Enu::new(enu.east_m(), enu.north_m(), enu.up_m()).unwrap();
             assert_eq!(rebuilt, enu, "{aer:?}");
             assert_close(enu.to_aer().range().meters() / f64::MAX, 1.0, 1e-12);
-            let (sin_az, cos_az) = azimuth.to_radians().sin_cos();
-            let (sin_el, cos_el) = elevation.to_radians().sin_cos();
+            // The products `to_enu` forms, from the same `libm` sines.
+            let (sin_az, cos_az) = libm::sincos(azimuth.to_radians());
+            let (sin_el, cos_el) = libm::sincos(elevation.to_radians());
             let raw = [
                 f64::MAX * cos_el * sin_az,
                 f64::MAX * cos_el * cos_az,

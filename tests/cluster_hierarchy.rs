@@ -1,6 +1,9 @@
 //! `ClusterIndex`: order independence, updates that reach the rebuild's result bit
 //! for bit, agreement with a brute-force model, and the antimeridian and the poles.
 #![cfg(feature = "cluster")]
+// The brute-force model is an independent reference, compared within a
+// tolerance, so it may use `std`'s platform maths (see `clippy.toml`).
+#![allow(clippy::disallowed_methods)]
 
 use geocoordinates::cluster::{ClusterIndex, ClusterIndexOptions, MAX_ZOOM, MapCluster};
 use geocoordinates::geodesy::GeoBounds;

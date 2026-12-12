@@ -19,7 +19,7 @@ impl Rng {
 
     /// A point uniform on the sphere.
     pub fn sphere(&mut self) -> Coordinate {
-        let lat = (2.0 * self.unit() - 1.0).asin().to_degrees();
+        let lat = libm::asin(2.0 * self.unit() - 1.0).to_degrees();
         let lon = 360.0 * self.unit() - 180.0;
         Coordinate::wgs84(lat, lon).expect("in range by construction")
     }

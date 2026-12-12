@@ -410,15 +410,15 @@ impl<'g> Path<'g> {
             let (s, azi, _, m, scale, _, _): (f64, f64, f64, f64, f64, f64, f64) =
                 self.g.inverse(foot_lat, foot_lon, lat, lon);
             let gamma = (azi - foot_azi).to_radians();
-            if settled || square_to_round_off(gamma.cos()) {
+            if settled || square_to_round_off(libm::cos(gamma)) {
                 return Ok(Foot {
                     along_m: along,
                     // `+ 0.0` turns a -0.0 (a point on the path) into +0.0.
-                    cross_track_m: s.copysign(gamma.sin()) + 0.0,
+                    cross_track_m: s.copysign(libm::sin(gamma)) + 0.0,
                     scale,
                 });
             }
-            let step = radius * (m * gamma.cos() / radius).atan2(scale);
+            let step = radius * libm::atan2(m * libm::cos(gamma) / radius, scale);
             along += step;
             settled = negligible(step);
         }
@@ -436,7 +436,10 @@ impl<'g> Path<'g> {
             return false;
         };
         let (_, _, azi) = self.at(foot.along_m);
-        on_line(foot.cross_track_m, (azi - bearing_deg).to_radians().sin())
+        on_line(
+            foot.cross_track_m,
+            libm::sin((azi - bearing_deg).to_radians()),
+        )
     }
 
     /// The shortest geodesic from the start to `(lat, lon)`, resolved against
@@ -445,7 +448,7 @@ impl<'g> Path<'g> {
     /// of its azimuth off the path's.
     fn resolve(&self, lat: f64, lon: f64) -> (f64, f64) {
         let (s, azi, _, _): (f64, f64, f64, f64) = self.g.inverse(self.lat, self.lon, lat, lon);
-        let (sin, cos) = (azi - self.azi).to_radians().sin_cos();
+        let (sin, cos) = libm::sincos((azi - self.azi).to_radians());
         (s.copysign(cos), s * sin.abs())
     }
 
@@ -511,7 +514,7 @@ fn gnomonic_crossing(a: &Path<'_>, b: &Path<'_>, lat: f64, lon: f64) -> Option<(
         let [x, y, w] = cross(line_a, line_b);
         let (x, y) = (x / w * unit, y / w * unit);
         // Parallel lines meet at infinity.
-        if !x.hypot(y).is_finite() {
+        if !libm::hypot(x, y).is_finite() {
             return None;
         }
         (lat0, lon0) = gnomonic_back(g, lat0, lon0, x, y);
@@ -529,7 +532,7 @@ fn gnomonic_forward(g: &Geodesic, lat0: f64, lon0: f64, p: (f64, f64)) -> Option
         return None;
     }
     let rho = m / scale;
-    let (sin, cos) = azi.to_radians().sin_cos();
+    let (sin, cos) = libm::sincos(azi.to_radians());
     Some((rho * sin, rho * cos))
 }
 
@@ -541,14 +544,14 @@ fn gnomonic_forward(g: &Geodesic, lat0: f64, lon0: f64, p: (f64, f64)) -> Option
 /// depend on the read-back.
 fn gnomonic_back(g: &Geodesic, lat0: f64, lon0: f64, x: f64, y: f64) -> (f64, f64) {
     let a = g.equatorial_radius();
-    let (azi, rho) = (x.atan2(y).to_degrees(), x.hypot(y));
-    g.direct(lat0, lon0, azi, a * (rho / a).atan())
+    let (azi, rho) = (libm::atan2(x, y).to_degrees(), libm::hypot(x, y));
+    g.direct(lat0, lon0, azi, a * libm::atan(rho / a))
 }
 
 /// Whether the homogeneous line `l` passes strictly within `distance` of the
 /// origin, in the units of its coordinates.
 fn passes_within(l: [f64; 3], distance: f64) -> bool {
-    l[2].abs() < distance * l[0].hypot(l[1])
+    l[2].abs() < distance * libm::hypot(l[0], l[1])
 }
 
 /// The nearest foot from `point` onto the geodesic path `start` → `end`,

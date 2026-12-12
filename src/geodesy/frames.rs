@@ -107,7 +107,7 @@ pub struct Aer {
 /// The Euclidean norm of a local offset, as [`Enu::to_aer`] computes its range.
 /// `hypot` neither overflows nor underflows where the squares would.
 fn magnitude(a: f64, b: f64, c: f64) -> f64 {
-    a.hypot(b).hypot(c)
+    libm::hypot(libm::hypot(a, b), c)
 }
 
 /// Checks the three finite components of an ENU or NED offset have a finite
@@ -224,8 +224,8 @@ impl Enu {
                 found: target.crs(),
             });
         }
-        let (sin_lat, cos_lat) = origin.lat().to_radians().sin_cos();
-        let (sin_lon, cos_lon) = origin.lon().to_radians().sin_cos();
+        let (sin_lat, cos_lat) = libm::sincos(origin.lat().to_radians());
+        let (sin_lon, cos_lon) = libm::sincos(origin.lon().to_radians());
         let t = Ecef::try_from_coordinate(target)?;
         let o = Ecef::try_from_coordinate(origin)?;
         let (dx, dy, dz) = (t.x_m() - o.x_m(), t.y_m() - o.y_m(), t.z_m() - o.z_m());
@@ -268,8 +268,8 @@ impl Enu {
     /// ```
     pub fn try_to_coordinate(self, origin: Coordinate) -> Result<Coordinate> {
         validate_frame_coordinate(origin)?;
-        let (sin_lat, cos_lat) = origin.lat().to_radians().sin_cos();
-        let (sin_lon, cos_lon) = origin.lon().to_radians().sin_cos();
+        let (sin_lat, cos_lat) = libm::sincos(origin.lat().to_radians());
+        let (sin_lon, cos_lon) = libm::sincos(origin.lon().to_radians());
         // Rotate the ENU offset back to an ECEF difference (the transpose).
         let dx = -sin_lon * self.east_m - sin_lat * cos_lon * self.north_m
             + cos_lat * cos_lon * self.up_m;
@@ -325,16 +325,18 @@ impl Enu {
     /// ```
     #[must_use]
     pub fn to_aer(self) -> Aer {
-        let horizontal = self.east_m.hypot(self.north_m);
+        let horizontal = libm::hypot(self.east_m, self.north_m);
         // Finite: `Enu::new` checked this same magnitude.
         let range = magnitude(self.east_m, self.north_m, self.up_m);
         let azimuth_deg =
-            crate::angle::normalize_degrees(self.east_m.atan2(self.north_m).to_degrees());
+            crate::angle::normalize_degrees(libm::atan2(self.east_m, self.north_m).to_degrees());
         // atan2 stays in [-90°, 90°] whatever the rounding, where
         // asin(up / range) turns NaN once |up| / range rounds past one; and a
         // zero offset gets a defined 0° elevation. The clamp only guards the
         // invariant against the degree conversion's rounding.
-        let elevation_deg = self.up_m.atan2(horizontal).to_degrees().clamp(-90.0, 90.0);
+        let elevation_deg = libm::atan2(self.up_m, horizontal)
+            .to_degrees()
+            .clamp(-90.0, 90.0);
         Aer {
             azimuth_deg,
             elevation_deg,

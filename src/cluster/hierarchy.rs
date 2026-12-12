@@ -220,7 +220,7 @@ impl ClusterIndex {
     /// Each level's radius as a fraction of the world's width.
     fn radii(&self) -> Vec<f64> {
         (0..=DEEPEST as i32)
-            .map(|zoom| self.options.radius_px / self.options.tile_px / 2.0_f64.powi(zoom))
+            .map(|zoom| self.options.radius_px / self.options.tile_px / libm::scalbn(1.0, zoom))
             .collect()
     }
 
