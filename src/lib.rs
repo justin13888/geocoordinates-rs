@@ -53,9 +53,8 @@
 //! [`format`](mod@format), [`geodesy`], [`grids`], [`parse`], `dgg` (behind
 //! the `h3` / `s2` features), `index` (behind the `index` feature), `exif`
 //! (behind the `exif` feature), `cluster` (behind the `cluster` feature),
-//! `reverse` (behind the `reverse` feature), `map` (behind the `map` feature),
-//! `geotag` (behind the `geotag` feature), and `privacy` (behind the `privacy`
-//! feature). Implementation submodules are private, so a type is never
+//! `map` (behind the `map` feature), `geotag` (behind the `geotag` feature),
+//! and `privacy` (behind the `privacy` feature). Implementation submodules are private, so a type is never
 //! reachable at both `geodesy::Ecef` and `geodesy::ecef::Ecef`.
 //!
 //! See [AGENTS.md](https://github.com/justin13888/geocoordinates-rs/blob/master/AGENTS.md)
@@ -71,9 +70,9 @@
 //! antimeridian-aware [`geodesy::GeoBounds`] box, in every build), projected
 //! and encoded grids, and runtime CRS conversion (`Coordinate::try_to_crs`);
 //! behind their features, discrete global grids, a geodesic spatial index,
-//! EXIF / XMP GPS tag values, clustering, offline reverse geocoding, map-view
-//! math, track-based geotagging and location privacy. `README.md` tabulates
-//! it by subsystem, together with the FFI parity status of each entry.
+//! EXIF / XMP GPS tag values, clustering, map-view math, track-based
+//! geotagging and location privacy. `README.md` tabulates it by subsystem,
+//! together with the FFI parity status of each entry.
 //!
 //! Two capabilities remain deliberately unreleased because they need a system
 //! library or multi-megabyte external data: PROJ-backed EPSG transforms and
@@ -130,10 +129,6 @@ pub mod exif;
 #[cfg(feature = "cluster")]
 #[cfg_attr(docsrs, doc(cfg(feature = "cluster")))]
 pub mod cluster;
-
-#[cfg(feature = "reverse")]
-#[cfg_attr(docsrs, doc(cfg(feature = "reverse")))]
-pub mod reverse;
 
 #[cfg(feature = "map")]
 #[cfg_attr(docsrs, doc(cfg(feature = "map")))]

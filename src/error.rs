@@ -303,7 +303,6 @@ impl Error {
 /// | NMEA 0183 (`parse::sensors::parse_nmea_sentence`) | [`Syntax`](Self::Syntax), [`Checksum`](Self::Checksum), [`NoFix`](Self::NoFix), [`Unsupported`](Self::Unsupported) (a sentence other than `GGA` / `RMC` / `GLL`) |
 /// | GeoJSON, WKT, GPX, KML (`parse::interchange`) | [`Syntax`](Self::Syntax), [`TooDeep`](Self::TooDeep) |
 /// | EXIF / XMP GPS tags (`exif`) | [`NoFix`](Self::NoFix), [`Syntax`](Self::Syntax) (XMP strings only) |
-/// | Gazetteer files (`reverse::Gazetteer::from_bytes`) | [`Syntax`](Self::Syntax), [`Checksum`](Self::Checksum) (payload CRC-32), [`Unsupported`](Self::Unsupported) (a format version or flag this build does not read) |
 ///
 /// The enum is `#[non_exhaustive]`, like [`Error`]: each new input format
 /// brings failure modes of its own, so a kind can be added without a breaking
@@ -339,7 +338,7 @@ pub enum ParseErrorKind {
     /// latitude past 90° in free text).
     Syntax,
     /// A checksum is malformed or does not match its data: an NMEA `*HH`
-    /// checksum, or a gazetteer file's payload CRC-32.
+    /// checksum.
     Checksum,
     /// A well-formed sentence that reports no position: NMEA `RMC` / `GLL`
     /// status `V`, mode indicator `N`, or `GGA` fix quality `0`; or EXIF / XMP
@@ -351,9 +350,8 @@ pub enum ParseErrorKind {
     /// or exponent notation (`4e1`).
     Ambiguous,
     /// Well-formed input of a type or option this crate does not handle: an
-    /// NMEA sentence other than `GGA` / `RMC` / `GLL`, a `geo:` URI `crs`
-    /// other than `wgs84`, or a gazetteer file of a format version this build
-    /// does not read.
+    /// NMEA sentence other than `GGA` / `RMC` / `GLL`, or a `geo:` URI `crs`
+    /// other than `wgs84`.
     Unsupported,
     /// A document nested deeper than its format's limit: 128 levels of WKT
     /// parentheses or GeoJSON arrays and objects, 32 levels of KML elements.

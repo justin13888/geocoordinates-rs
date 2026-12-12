@@ -30,16 +30,9 @@ crate-type = ["cdylib", "staticlib", "lib"]
 # the translation layer only reads public fields and calls inherent methods.
 # No `version` requirement: this crate is never published, and both crates share
 # the workspace version, so a requirement would only go stale at each release.
-# `reverse` without `reverse-bundled`: the 6 MB dataset is not compiled into every
-# binding. Foreign callers load a gazetteer file from bytes or a path instead.
-geocoordinates = { path = "../..", features = ["geojson", "wkt", "gpx", "kml", "nmea", "h3", "s2", "index", "exif", "cluster", "reverse", "map", "geotag", "privacy"] }
+geocoordinates = { path = "../..", features = ["geojson", "wkt", "gpx", "kml", "nmea", "h3", "s2", "index", "exif", "cluster", "map", "geotag", "privacy"] }
 uniffi = { version = "0.31", features = ["cli"] }
 thiserror = "2.0"
-
-[dev-dependencies]
-# Encodes the tests' edge-case gazetteers (an empty one) in the format the
-# `reverse` feature reads, as the core crate's tests do.
-geocoordinates-gazetteer = { path = "../geocoordinates-gazetteer" }
 
 [[bin]]
 # Standard library-mode bindgen shim; `uniffi-bindgen generate --library` runs

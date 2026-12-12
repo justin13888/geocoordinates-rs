@@ -17,8 +17,7 @@
 //   list of `u64` as a `long[]`.
 //
 // A record whose unsigned field Java cannot set is rebuilt through its factory;
-// the three records Java builds by field assignment (`ExifGps`, `Place`,
-// `ReverseOptions`) also get a setter.
+// the record Java builds by field assignment (`ExifGps`) also gets a setter.
 package io.github.justin13888.geocoordinates
 
 internal fun toUByteArg(value: Int, name: String): UByte {

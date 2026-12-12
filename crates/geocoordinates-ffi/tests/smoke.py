@@ -632,7 +632,6 @@ for validate, record, grid in [
 
 runpy.run_path(str(pathlib.Path(__file__).with_name("smoke_index.py")), init_globals=globals())
 runpy.run_path(str(pathlib.Path(__file__).with_name("smoke_cluster.py")), init_globals=globals())
-runpy.run_path(str(pathlib.Path(__file__).with_name("smoke_reverse.py")), init_globals=globals())
 runpy.run_path(str(pathlib.Path(__file__).with_name("smoke_map.py")), init_globals=globals())
 runpy.run_path(str(pathlib.Path(__file__).with_name("smoke_geotag.py")), init_globals=globals())
 runpy.run_path(str(pathlib.Path(__file__).with_name("smoke_privacy.py")), init_globals=globals())

@@ -32,8 +32,8 @@ base_baseline="$(mktemp)"
 trap 'rm -f "$lengths" "$base_baseline"' EXIT
 
 # "<lines> <path>" for every tracked regular text file present in the worktree.
-# A binary file (one `grep -I` reads as binary, e.g. the bundled gazetteer data)
-# has no lines to count, so it is skipped. awk counts an unterminated last line.
+# A binary file (one `grep -I` reads as binary) has no lines to count, so it is
+# skipped. awk counts an unterminated last line.
 git ls-files -z | while IFS= read -r -d '' path; do
     if [ -f "$path" ] && [ ! -L "$path" ] && { [ ! -s "$path" ] || grep -Iq '' "$path"; }; then
         printf '%s %s\n' "$(awk 'END { print NR }' "$path")" "$path"

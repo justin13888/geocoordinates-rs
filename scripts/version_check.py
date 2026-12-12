@@ -1,11 +1,9 @@
 """Fail when a crate or binding manifest's version is not the workspace version.
 
 Every artifact of a release ships the workspace version in Cargo.toml
-(`[workspace.package] version`). The core, FFI and GeoNames data crates inherit
-it, maturin reads it for the Python wheel, and the JVM build reads it from
-Cargo.toml, so none may hold a second copy; this fails if one does. The core
-crate's registry requirement on the data crate must name it exactly. The npm
-manifest must hold a literal version, a copy `mise run version-sync` writes and
+(`[workspace.package] version`). The core and FFI crates inherit it, maturin
+reads it for the Python wheel, and the JVM build reads it from Cargo.toml, so
+none may hold a second copy; this fails if one does. The npm manifest must hold a literal version, a copy `mise run version-sync` writes and
 this holds to the workspace version.
 
 Run from the repository root, through `mise run version-check`.
@@ -32,18 +30,9 @@ def main():
     for path in (
         "Cargo.toml",
         "crates/geocoordinates-ffi/Cargo.toml",
-        "crates/geocoordinates-geonames/Cargo.toml",
     ):
         if tomllib.loads(read(path))["package"].get("version") != {"workspace": True}:
             errors.append(f"{path}: [package] must say `version.workspace = true`")
-
-    # `cargo publish` keeps only the registry half of this path dependency.
-    geonames = root.get("dependencies", {}).get("geocoordinates-geonames", {})
-    if geonames.get("version") != version:
-        errors.append(
-            f"Cargo.toml: geocoordinates-geonames requires {geonames.get('version')!r}, "
-            f"not the workspace version {version!r}"
-        )
 
     web = "crates/geocoordinates-ffi/web"
     manifest = json.loads(read(f"{web}/package.json"))
