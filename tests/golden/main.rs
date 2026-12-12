@@ -1,4 +1,4 @@
-//! Golden vectors for cross-target determinism (STABILIZATION.md, G58).
+//! Golden vectors for cross-target determinism (STABILIZATION.md, G59).
 //!
 //! Every deterministic API family runs over the fixed inputs in `points.txt`.
 //! Each family writes its results, `{:?}`-formatted (Rust's own shortest

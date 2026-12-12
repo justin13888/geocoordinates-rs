@@ -11,7 +11,7 @@ avoid-breaking-exported-api = false
 # (`cluster::MapCluster`, 112 bytes on a 64-bit target) with room to grow.
 trivial-copy-size-limit = 256
 
-# Every result must be bit-identical on every target (STABILIZATION.md, G58).
+# Every result must be bit-identical on every target (STABILIZATION.md, G59).
 # `std`'s float transcendentals call the platform's C
 # libm (glibc, Apple libSystem, bionic, the MSVC CRT), and those differ in the
 # last bit, so the crate calls the pure-Rust `libm` crate instead, which gives

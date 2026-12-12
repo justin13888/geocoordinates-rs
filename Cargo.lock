@@ -348,8 +348,6 @@ name = "geocoordinates"
 version = "0.14.2"
 dependencies = [
  "approx 0.5.1",
- "geocoordinates-gazetteer",
- "geocoordinates-geonames",
  "geojson",
  "gpx",
  "h3o",
@@ -369,20 +367,8 @@ name = "geocoordinates-ffi"
 version = "0.14.2"
 dependencies = [
  "geocoordinates",
- "geocoordinates-gazetteer",
  "thiserror 2.0.18",
  "uniffi",
-]
-
-[[package]]
-name = "geocoordinates-gazetteer"
-version = "0.14.2"
-
-[[package]]
-name = "geocoordinates-geonames"
-version = "0.14.2"
-dependencies = [
- "geocoordinates-gazetteer",
 ]
 
 [[package]]

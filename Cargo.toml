@@ -5,9 +5,7 @@ edition = "2024"
 rust-version = "1.85"
 description = "Low-level geospatial coordinate primitives: China datums (GCJ-02/BD-09), angle encodings, coordinate parsing/formatting, and geodesy utilities."
 authors = ["Justin Chung"]
-# The GeoNames-derived gazetteer `reverse-bundled` compiles in is CC BY 4.0 and
-# ships in its own crate, `geocoordinates-geonames`, so this package holds no
-# CC BY data and its licence is the code's (see README.md#license).
+# The package carries no data, so its licence is the code's (see README.md#license).
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/justin13888/geocoordinates-rs"
 readme = "README.md"
@@ -18,9 +16,7 @@ categories = ["science::geo", "mathematics", "parser-implementations"]
 # to remember an exclude entry. Cargo adds Cargo.toml and Cargo.lock itself. The
 # flagship example is left out too: it needs every feature and is CI's concern, so
 # `cargo package` drops its target with a warning. No data file is listed: the
-# gazetteer `reverse-bundled` compiles in is the `geocoordinates-geonames` crate,
-# and the doctests' small fixture is left out, so the published crate's doctests
-# are not runnable (docs.rs never runs them).
+# package carries none.
 #
 # The four vendored Karney geodesic sources `src/geodesy/karney.rs` mounts, and
 # their MIT licence, ship from the `vendor/geographiclib-rs` submodule. It tracks
@@ -65,8 +61,6 @@ h3 = "1.94"
 [workspace]
 members = [
     "crates/geocoordinates-ffi",
-    "crates/geocoordinates-gazetteer",
-    "crates/geocoordinates-geonames",
 ]
 default-members = ["."]
 resolver = "3"
@@ -120,15 +114,9 @@ kml = { version = "0.13", optional = true, default-features = false }
 # Without its `std` feature h3o computes through `libm` rather than `std`'s
 # platform maths, so its cells are deterministic too. Cargo unifies features: a
 # build where another crate turns h3o's `std` back on gets the platform maths
-# (STABILIZATION.md, G58).
+# (STABILIZATION.md, G59).
 h3o = { version = "0.10", optional = true, default-features = false }
 s2 = { version = "0.0.13", optional = true, default-features = false }
-
-# The GeoNames gazetteer `reverse-bundled` compiles in (feature-gated — see
-# [features]), a crate of its own because the data is CC BY 4.0. It ships the
-# workspace version: release-plz rewrites this requirement when it bumps that
-# version, and `mise run version-check` fails when the two differ.
-geocoordinates-geonames = { version = "0.14.2", path = "crates/geocoordinates-geonames", optional = true }
 
 [dev-dependencies]
 proptest = { version = "1.11.0", default-features = false, features = ["std"] }
@@ -136,9 +124,6 @@ serde_json = "1.0.150"
 # Used only by the vendored Karney geodesic's own unit tests, which run as part of
 # this crate's (see `src/geodesy/karney.rs`).
 approx = "0.5.1"
-# The only writer of the `reverse` feature's gazetteer format; the tests build their
-# fixtures with it. Path-only, so `cargo publish` drops it.
-geocoordinates-gazetteer = { path = "crates/geocoordinates-gazetteer" }
 
 [features]
 default = []
@@ -176,14 +161,6 @@ exif = []
 # Geodesic centroid, DBSCAN, a per-zoom map hierarchy, grid buckets, and visits and
 # trips. No external dep; it builds on `index`, and `bucket_by_h3` also needs `h3`:
 cluster = ["index"]
-#
-# Offline reverse geocoding: the `ReverseGeocoder` trait and a GeoNames `Gazetteer`
-# loaded from a validated binary file. No external dep; it builds on `index`.
-# `reverse-bundled` compiles in GeoNames cities1000 from the `geocoordinates-geonames`
-# crate, whose CC BY 4.0 licence then applies to the build: about 6.0 MB in the
-# binary, 3.6 MB gzip-compressed in that crate's download.
-reverse = ["index"]
-reverse-bundled = ["reverse", "dep:geocoordinates-geonames"]
 #
 # Map-view math: Web Mercator, XYZ tiles and quadkeys, camera fitting, the clusters
 # in view, and the GCJ-02 shift China's basemaps need. No external dep; it builds on
@@ -233,13 +210,6 @@ required-features = ["cluster"]
 [[bench]]
 name = "geodesy"
 harness = false
-
-# Load time and query latency of the bundled gazetteer: `cargo bench --features
-# reverse-bundled --bench reverse`.
-[[bench]]
-name = "reverse"
-harness = false
-required-features = ["reverse-bundled"]
 
 # Full DWARF for every crate is a large share of how fast target/ grows in a
 # quick edit-build loop. Workspace crates keep line tables, so their backtraces

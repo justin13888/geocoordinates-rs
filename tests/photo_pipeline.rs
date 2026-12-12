@@ -1,14 +1,9 @@
 //! The photo-library seam, end to end: GPS tag values a reader extracted become
-//! fixes, the fixes become a track that places an untagged photo, the placed fix
-//! is labelled by reverse geocoding, and the fix shared from it is coarsened
-//! inside an exclusion zone. Each step's own rules are unit-tested in its module;
-//! this pins only that their types and promises compose.
-#![cfg(all(
-    feature = "exif",
-    feature = "geotag",
-    feature = "privacy",
-    feature = "reverse"
-))]
+//! fixes, the fixes become a track that places an untagged photo, and the fix
+//! shared from it is coarsened inside an exclusion zone. Each step's own rules
+//! are unit-tested in its module; this pins only that their types and promises
+//! compose.
+#![cfg(all(feature = "exif", feature = "geotag", feature = "privacy"))]
 
 use std::time::Duration;
 
@@ -17,9 +12,7 @@ use geocoordinates::fix::{AccuracyKind, Fix};
 use geocoordinates::geodesy::geodesic_distance;
 use geocoordinates::geotag::{GeotagOptions, Track};
 use geocoordinates::privacy::{ExclusionZone, Precision, ZoneAction, apply};
-use geocoordinates::reverse::{Gazetteer, ReverseGeocoder, ReverseOptions};
 use geocoordinates::{Coordinate, Crs, Length};
-use geocoordinates_gazetteer::{Dataset, FeatureClass, PlaceRow, encode};
 
 /// An EXIF rational with the given numerator over 100.
 fn hundredths(value: u32) -> ExifRational {
@@ -42,18 +35,8 @@ fn tagged(lat_dms: [u32; 3], lon_dms: [u32; 3], minute: u32) -> ExifGps {
     gps
 }
 
-/// A gazetteer holding Paris and Lyon, written by the format's own writer.
-fn gazetteer() -> Gazetteer {
-    let mut dataset = Dataset::new("2026-06-01", "test");
-    dataset.places = vec![
-        PlaceRow::new(4_885_341, 234_880, "Paris", *b"FR", FeatureClass::Capital),
-        PlaceRow::new(4_574_906, 484_789, "Lyon", *b"FR", FeatureClass::Admin1Seat),
-    ];
-    Gazetteer::from_bytes(&encode(&dataset)).unwrap()
-}
-
 #[test]
-fn tagged_photos_place_label_and_coarsen_an_untagged_one() {
+fn tagged_photos_place_and_coarsen_an_untagged_one() {
     // Three tagged photos on a walk: 48.8566, 2.3522 / 48.86, 2.36 / 48.864, 2.37.
     let fixes: Vec<Fix> = [
         tagged([48, 51, 2_376], [2, 21, 792], 0),
@@ -89,14 +72,6 @@ fn tagged_photos_place_label_and_coarsen_an_untagged_one() {
     let bound = placed.accuracy.unwrap();
     assert_eq!(bound.kind(), AccuracyKind::Bound);
 
-    // It is labelled with the nearest place.
-    let places = gazetteer();
-    let label = places
-        .reverse(placed.coord, &ReverseOptions::default())
-        .unwrap()
-        .unwrap();
-    assert_eq!((label.name(), label.country_code()), ("Paris", "FR"));
-
     // Home is a zone around where it was taken: the shared fix is coarsened.
     let home = Coordinate::wgs84(48.8583, 2.3561).unwrap();
     let zones = [ExclusionZone::from_circle(home, Length::from_meters(300.0)).unwrap()];
@@ -116,9 +91,7 @@ fn tagged_photos_place_label_and_coarsen_an_untagged_one() {
     let moved = geodesic_distance(placed.coord, shared.coord).unwrap();
     assert!(moved <= shared_bound, "{moved:?} > {shared_bound:?}");
     assert!(shared_bound > bound.horizontal().unwrap());
-    // The coarse fix still labels the city; a photo outside the zone is shared as is.
-    let coarse_label = places.reverse(shared.coord, &ReverseOptions::default());
-    assert_eq!(coarse_label.unwrap().unwrap().name(), "Paris");
+    // A photo outside the zone is shared as is.
     let last = fixes[2].clone();
     assert_eq!(apply(last.clone(), &zones, action).unwrap(), Some(last));
 }

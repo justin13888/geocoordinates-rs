@@ -42,16 +42,10 @@ pub const RENAMED: &[(&str, &str)] = &[
     ("Neighbor::index", "SpatialNeighbor.index"),
     ("NorthBearing::degrees", "NorthBearing.bearing_deg"),
     ("ParseOptions::for_format", "format_options_parse_options"),
-    // The `Place` record is every part at once, checked by `place_validate`.
-    ("Place::from_parts", "place_validate"),
-    ("Place::with_admin1", "Place.admin1_code"),
-    ("Place::with_admin2", "Place.admin2_code"),
-    ("Place::with_localized_name", "Place.localized_names"),
     // A record `{ grid, level }`, checked by `precision_validate`.
     ("Precision::geohash", "precision_validate"),
     ("Precision::h3", "precision_validate"),
     ("Precision::s2", "precision_validate"),
-    ("ReverseOptions::new", "reverse_options_default"),
     ("apply", "apply_exclusion_zones"),
     ("clusters_to_geojson", "clusters_in_view_geojson"),
     ("format", "format_coordinate"),
@@ -83,8 +77,6 @@ pub const ALLOWED: &[&str] = &[
     "ExclusionZone::bounds",
     "ExclusionZone::circle",
     "ExclusionZone::crs",
-    // Deliberate: the bindings do not compile the bundled dataset in.
-    "Gazetteer::bundled",
     // Deliberate: the FFI index holds coordinates, and its results carry each
     // entry's position for the caller's own payload lookup.
     "Neighbor::value",
