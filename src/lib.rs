@@ -54,8 +54,9 @@
 //! the `h3` / `s2` features), `index` (behind the `index` feature), `exif`
 //! (behind the `exif` feature), `cluster` (behind the `cluster` feature),
 //! `map` (behind the `map` feature), `geotag` (behind the `geotag` feature),
-//! and `privacy` (behind the `privacy` feature). Implementation submodules are private, so a type is never
-//! reachable at both `geodesy::Ecef` and `geodesy::ecef::Ecef`.
+//! and `privacy` (behind the `privacy` feature). Implementation submodules are
+//! private, so a type is never reachable at both `geodesy::Ecef` and
+//! `geodesy::ecef::Ecef`.
 //!
 //! See [AGENTS.md](https://github.com/justin13888/geocoordinates-rs/blob/master/AGENTS.md)
 //! for design constraints, and

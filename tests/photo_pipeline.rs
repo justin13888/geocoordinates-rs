@@ -1,7 +1,8 @@
 //! The photo-library seam, end to end: GPS tag values a reader extracted become
 //! fixes, the fixes become a track that places an untagged photo, and the fix
-//! shared from it is coarsened inside an exclusion zone. Each step's own rules are unit-tested in its module;
-//! this pins only that their types and promises compose.
+//! shared from it is coarsened inside an exclusion zone. Each step's own rules
+//! are unit-tested in its module; this pins only that their types and promises
+//! compose.
 #![cfg(all(feature = "exif", feature = "geotag", feature = "privacy"))]
 
 use std::time::Duration;

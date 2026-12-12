@@ -3,8 +3,9 @@
 Every artifact of a release ships the workspace version in Cargo.toml
 (`[workspace.package] version`). The core and FFI crates inherit it, maturin
 reads it for the Python wheel, and the JVM build reads it from Cargo.toml, so
-none may hold a second copy; this fails if one does. The npm manifest must hold a literal version, a copy `mise run version-sync` writes and
-this holds to the workspace version.
+none may hold a second copy; this fails if one does. The npm manifest must hold
+a literal version, a copy `mise run version-sync` writes and this holds to the
+workspace version.
 
 Run from the repository root, through `mise run version-check`.
 """

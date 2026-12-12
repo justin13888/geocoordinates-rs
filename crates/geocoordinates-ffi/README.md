@@ -55,8 +55,8 @@ hand-written shim in the package `io.github.justin13888.geocoordinates`, in
 [`jvm/src/shim/`](https://github.com/justin13888/geocoordinates-rs/tree/master/crates/geocoordinates-ffi/jvm/src/shim/kotlin/io/github/justin13888/geocoordinates).
 Its holder objects (`S2Cells`, `H3Cells`, `Grids`, `Angles`, `Formats`,
 `Tiles`, `Clusters`, `SpatialIndexes`, `Tracks`, `Exif`, `Privacy`,
-`GeoErrors`) offer each such export, record factory and
-field as a static method over Java's own types:
+`GeoErrors`) offer each such export, record factory and field as a static
+method over Java's own types:
 
 - A `u8` or `u16` crosses as an `int` and a `u32` as a `long`, holding the
   value itself. The shim checks it against the unsigned range on the way in
