@@ -10,8 +10,7 @@
 //! item-level doc examples that name `geographiclib_rs` marked `ignore`. The
 //! git submodule at `vendor/geographiclib-rs` tracks its `vendor` branch, which
 //! is `libm` without the `Cargo.toml`, so `cargo package` ships the sources. The
-//! fork is dropped once upstream ships a `libm` option (STABILIZATION.md,
-//! "Deterministic maths").
+//! fork is dropped once upstream ships a `libm` option (STABILIZATION.md, G58).
 //!
 //! Only the four modules the geodesic needs are mounted (`polygon_area` is
 //! not). Their upstream unit tests run as part of this crate's, against the

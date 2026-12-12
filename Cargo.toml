@@ -120,7 +120,7 @@ kml = { version = "0.13", optional = true, default-features = false }
 # Without its `std` feature h3o computes through `libm` rather than `std`'s
 # platform maths, so its cells are deterministic too. Cargo unifies features: a
 # build where another crate turns h3o's `std` back on gets the platform maths
-# (STABILIZATION.md, "Deterministic maths").
+# (STABILIZATION.md, G58).
 h3o = { version = "0.10", optional = true, default-features = false }
 s2 = { version = "0.0.13", optional = true, default-features = false }
 

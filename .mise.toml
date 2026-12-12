@@ -197,7 +197,7 @@ run = [
     "cargo test --no-default-features --features privacy,h3,s2,serde",
 ]
 
-# Cross-target determinism (STABILIZATION.md, "Deterministic maths"): every
+# Cross-target determinism (STABILIZATION.md, G58): every
 # deterministic API family in `tests/golden` must hash to the pins in
 # `tests/golden/hashes.txt`. CI runs `golden` on x86_64 Linux and aarch64 macOS
 # and `golden-wasm` on wasm32, so all three targets agree bit for bit. The
