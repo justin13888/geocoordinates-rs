@@ -17,6 +17,25 @@
 # from the Conventional Commit `!` markers.
 semver_check = false
 
+[changelog]
+# release-plz's default parsers, preceded by skips for the offline reverse
+# geocoding work (the `reverse` scope, and the FFI export of a `Place` name):
+# it landed after 0.14.2 and was removed before any release carried it (#385), so
+# the notes must not list it as Added, nor its data-crate split or its removal as
+# breaking. Setting `commit_parsers` replaces the default list, so the default
+# groups are restated in their order below the skips.
+commit_parsers = [
+  { message = "^[a-z]+\\(reverse\\)!?:", skip = true },
+  { message = "^feat\\(ffi\\): export place_localized_name", skip = true },
+  { message = "^feat", group = "added" },
+  { message = "^changed", group = "changed" },
+  { message = "^deprecated", group = "deprecated" },
+  { message = "^removed", group = "removed" },
+  { message = "^fix", group = "fixed" },
+  { message = "^security", group = "security" },
+  { message = ".*", group = "other" },
+]
+
 [[package]]
 name = "geocoordinates"
 # The tag every binding workflow, SwiftPM, and the release plan read. release-plz
