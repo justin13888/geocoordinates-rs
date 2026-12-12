@@ -172,6 +172,13 @@ workflows and registry setup.
 - [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) — code coverage
 - Python 3.11 or later as `python3` — the gate scripts and `version-check` (which reads TOML with `tomllib`)
 
+The Karney geodesic compiles from the git submodule `vendor/geographiclib-rs`, so a clone
+without it does not build. Clone with `--recursive`, or fetch it in an existing clone:
+
+```bash
+git submodule update --init
+```
+
 Everything else is pinned in [`.mise.toml`](https://github.com/justin13888/geocoordinates-rs/blob/master/.mise.toml) and provisioned for you:
 
 ```bash
