@@ -262,6 +262,37 @@ jobs:
       - name: Test the privacy feature alone, and with h3, s2 and serde
         run: mise run privacy-test
 
+  # Every result must be bit-identical on every target: each runner computes the
+  # golden hashes and must match the pins in tests/golden/hashes.txt, so the three
+  # agree with one another. macos-latest is aarch64.
+  golden:
+    name: Golden hashes (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x86_64 Linux
+            os: ubuntu-latest
+            task: golden
+          - name: aarch64 macOS
+            os: macos-latest
+            task: golden
+          - name: wasm32 wasmtime
+            os: ubuntu-latest
+            task: golden-wasm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: jdx/mise-action@v2
+        with:
+          version: 2026.9.13
+      - name: Compute and compare the golden hashes
+        run: mise run ${{ matrix.task }}
+
   msrv:
     name: MSRV
     runs-on: ubuntu-latest

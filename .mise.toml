@@ -197,6 +197,24 @@ run = [
     "cargo test --no-default-features --features privacy,h3,s2,serde",
 ]
 
+# Cross-target determinism (STABILIZATION.md, "Deterministic maths"): every
+# deterministic API family in `tests/golden` must hash to the pins in
+# `tests/golden/hashes.txt`. CI runs `golden` on x86_64 Linux and aarch64 macOS
+# and `golden-wasm` on wasm32, so all three targets agree bit for bit. The
+# features are every deterministic one (`s2` is not; see `tests/golden/main.rs`).
+[tasks.golden]
+description = "Golden determinism hashes on the host target"
+run = "cargo test --test golden --features index,cluster,map,privacy,h3"
+
+[tasks.golden-wasm]
+description = "Golden determinism hashes on wasm32-wasip1, run under wasmtime"
+tools = { "aqua:bytecodealliance/wasmtime" = "48.0.11" }
+env = { CARGO_TARGET_WASM32_WASIP1_RUNNER = "wasmtime run" }
+run = [
+    "rustup target add wasm32-wasip1",
+    "cargo test --target wasm32-wasip1 --test golden --features index,cluster,map,privacy,h3",
+]
+
 # Both coverage tasks fail when total line coverage falls under the floor in
 # `.coverage-baseline`; `coverage-ratchet` keeps that floor from falling.
 [tasks.coverage]

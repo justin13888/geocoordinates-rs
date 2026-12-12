@@ -218,6 +218,8 @@ mise run check   # fmt-check + clippy + tests
 | `mise run map-test`         | Tests and doctests for the `map` feature alone, and with `geojson` for its layers |
 | `mise run geotag-test`      | Tests and doctests for the `geotag` feature alone, and with `gpx` for its golden track |
 | `mise run privacy-test`     | Tests and doctests for the `privacy` feature alone, and with `h3`, `s2` and `serde` |
+| `mise run golden`           | Every deterministic API family hashes to the pins in `tests/golden/hashes.txt` on this target (CI: x86_64 Linux and aarch64 macOS) |
+| `mise run golden-wasm`      | The same hashes on wasm32-wasip1 under wasmtime                      |
 | `mise run msrv`             | Build and test on the declared MSRV and each feature exception       |
 | `mise run coverage`         | Coverage report; fails under the line floor in `.coverage-baseline`  |
 | `mise run coverage-ratchet` | Fails if the floor in `.coverage-baseline` falls below `origin/master`'s |
