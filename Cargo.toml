@@ -227,6 +227,13 @@ name = "cluster"
 harness = false
 required-features = ["cluster"]
 
+# Per-call timings of the core routines whose maths runs through `libm` (the
+# Karney geodesic, spherical, rhumb, path, ECEF, UTM and GCJ-02): `cargo bench
+# --bench geodesy`.
+[[bench]]
+name = "geodesy"
+harness = false
+
 # Load time and query latency of the bundled gazetteer: `cargo bench --features
 # reverse-bundled --bench reverse`.
 [[bench]]
