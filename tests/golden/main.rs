@@ -272,14 +272,27 @@ fn cluster(points: &[Coordinate]) -> Transcript {
 fn privacy(points: &[Coordinate]) -> Transcript {
     use geocoordinates::privacy::{Precision, coarsen};
     let mut t = Transcript::default();
-    let mut precisions = vec![Precision::geohash(6).unwrap()];
-    precisions.push(Precision::at_least(Length::from_meters(2_000.0)).unwrap());
-    #[cfg(feature = "h3")]
-    precisions.push(Precision::h3(7).unwrap());
+    let precisions = [
+        Precision::geohash(6).unwrap(),
+        Precision::at_least(Length::from_meters(2_000.0)).unwrap(),
+    ];
     for (i, &c) in points.iter().enumerate() {
         for &precision in &precisions {
             t.record(&format!("{i} {precision:?}"), coarsen(c, precision));
         }
+    }
+    t
+}
+
+/// Coarsening to H3 cells, its own family so `privacy` hashes the same
+/// whether or not the `h3` feature is on.
+#[cfg(all(feature = "privacy", feature = "h3"))]
+fn privacy_h3(points: &[Coordinate]) -> Transcript {
+    use geocoordinates::privacy::{Precision, coarsen};
+    let mut t = Transcript::default();
+    let precision = Precision::h3(7).unwrap();
+    for (i, &c) in points.iter().enumerate() {
+        t.record(&format!("{i} {precision:?}"), coarsen(c, precision));
     }
     t
 }
@@ -302,6 +315,8 @@ fn golden_hashes_match_the_pins() {
     families.push(("cluster", cluster(&points)));
     #[cfg(feature = "privacy")]
     families.push(("privacy", privacy(&points)));
+    #[cfg(all(feature = "privacy", feature = "h3"))]
+    families.push(("privacy_h3", privacy_h3(&points)));
 
     let pins: Vec<(&str, &str)> = include_str!("hashes.txt")
         .lines()
