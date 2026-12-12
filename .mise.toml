@@ -216,7 +216,9 @@ run = [
 ]
 
 # Both coverage tasks fail when total line coverage falls under the floor in
-# `.coverage-baseline`; `coverage-ratchet` keeps that floor from falling.
+# `.coverage-baseline`; `coverage-ratchet` keeps that floor from falling. The
+# vendored geographiclib sources (`vendor/`, G58) are upstream code tested by
+# their own suite, so they are left out of the measure.
 [tasks.coverage]
 description = "Report code coverage; fail under the line floor in .coverage-baseline"
 run = '''
@@ -224,7 +226,7 @@ run = '''
 set -euo pipefail
 {{ vars.coverage_floor_fn }}
 floor="$(coverage_floor .coverage-baseline < .coverage-baseline)"
-cargo llvm-cov --all-features --fail-under-lines "$floor"
+cargo llvm-cov --all-features --ignore-filename-regex '/vendor/' --fail-under-lines "$floor"
 '''
 
 # CI's two-step form: an lcov artifact plus a human-readable summary. The lcov
@@ -236,8 +238,8 @@ run = '''
 set -euo pipefail
 {{ vars.coverage_floor_fn }}
 floor="$(coverage_floor .coverage-baseline < .coverage-baseline)"
-cargo llvm-cov --all-features --lcov --output-path lcov.info
-cargo llvm-cov report --summary-only --fail-under-lines "$floor"
+cargo llvm-cov --all-features --ignore-filename-regex '/vendor/' --lcov --output-path lcov.info
+cargo llvm-cov report --ignore-filename-regex '/vendor/' --summary-only --fail-under-lines "$floor"
 '''
 
 # The floor in `.coverage-baseline` may only rise: it fails below [base]'s, on a
