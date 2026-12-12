@@ -197,17 +197,17 @@ fn poly(factors: &[f64], x: f64) -> f64 {
 /// `x` to the non-negative integer power `n` by square-and-multiply: the same
 /// sequence of IEEE multiplications as `f64::powi`, so the pinned
 /// [`MAX_NORTHING_M`] edge is reproduced bit for bit, but written out so the
-/// result does not depend on the target's `powi` lowering.
-fn int_pow(mut x: f64, mut n: usize) -> f64 {
+/// result does not depend on the target's `powi` lowering. The loop runs once
+/// per significant bit of `n`; the square left over after the last one is
+/// never read.
+fn int_pow(x: f64, n: usize) -> f64 {
     let mut acc = 1.0;
-    while n > 0 {
-        if n & 1 == 1 {
-            acc *= x;
+    let mut square = x;
+    for bit in 0..usize::BITS - n.leading_zeros() {
+        if (n >> bit) & 1 == 1 {
+            acc *= square;
         }
-        n >>= 1;
-        if n > 0 {
-            x *= x;
-        }
+        square *= square;
     }
     acc
 }
