@@ -9,12 +9,12 @@
 //! drifted.
 //!
 //! A family whose cargo feature is off is skipped; CI enables every
-//! deterministic feature (`index cluster map privacy h3`). The `s2` feature is
+//! deterministic feature (`index cluster map geotag privacy h3`). The `s2` feature is
 //! not deterministic (the `s2` crate calls `std`'s platform maths) and has no
 //! family here.
 //!
 //! An intended change to any output changes its hash: run
-//! `cargo test --test golden --features index,cluster,map,privacy,h3 -- --nocapture`
+//! `cargo test --test golden --features index,cluster,map,geotag,privacy,h3 -- --nocapture`
 //! and copy the printed lines into `hashes.txt`. `GOLDEN_TRANSCRIPT=<family>`
 //! also prints that family's transcript, to see what moved.
 
@@ -268,6 +268,84 @@ fn cluster(points: &[Coordinate]) -> Transcript {
     t
 }
 
+#[cfg(feature = "index")]
+fn index(points: &[Coordinate]) -> Transcript {
+    use geocoordinates::index::SpatialIndex;
+    let mut t = Transcript::default();
+    let index = SpatialIndex::new(points.iter().copied().zip(0..points.len())).unwrap();
+    let radius = Length::from_meters(2_500_000.0);
+    for (i, &c) in points.iter().enumerate() {
+        t.record(&format!("{i} nearest"), index.nearest(c, 3));
+        t.record(&format!("{i} within"), index.within(c, radius));
+    }
+    t
+}
+
+/// Geotagging along a track through every golden point in turn, ten minutes
+/// apart. Times are written as seconds since the Unix epoch rather than as a
+/// `SystemTime`, whose `{:?}` form differs between targets.
+#[cfg(feature = "geotag")]
+fn geotag(points: &[Coordinate]) -> Transcript {
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    use geocoordinates::fix::{Accuracy, AccuracyKind, Fix};
+    use geocoordinates::geotag::{GeotagOptions, Interpolation, Track, estimate_offset};
+
+    let at = |secs: f64| UNIX_EPOCH + Duration::from_secs_f64(secs);
+    let start = |i: usize| 1_000_000.0 + 600.0 * i as f64;
+    let fixes = points
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| {
+            let mut fix = Fix::from_coord(c);
+            fix.timestamp = Some(at(start(i)));
+            fix.accuracy = Some(
+                Accuracy::new(
+                    AccuracyKind::Bound,
+                    Some(Length::from_meters(5.0 + i as f64)),
+                    None,
+                )
+                .unwrap(),
+            );
+            fix
+        })
+        .collect();
+    let track = Track::new(fixes).unwrap();
+    let secs = |time: SystemTime| time.duration_since(UNIX_EPOCH).unwrap().as_secs_f64();
+    let mut t = Transcript::default();
+    for interpolation in [Interpolation::Geodesic, Interpolation::Nearest] {
+        let options = GeotagOptions::default()
+            .with_interpolation(interpolation)
+            .with_max_extrapolation(Duration::from_secs(120));
+        for i in 0..points.len() {
+            for fraction in [0.0, 0.25, 0.7] {
+                let located = track.locate(at(start(i) + 600.0 * fraction), options);
+                let shown = located.map(|fix| {
+                    fix.map(|fix| {
+                        (
+                            fix.coord,
+                            fix.timestamp.map(secs),
+                            fix.accuracy,
+                            fix.source.map(|source| source.raw),
+                        )
+                    })
+                });
+                t.record(&format!("{i} {interpolation:?} {fraction}"), shown);
+            }
+        }
+    }
+    let references: Vec<(SystemTime, Coordinate)> = points
+        .windows(2)
+        .enumerate()
+        .map(|(i, w)| {
+            let between = geocoordinates::geodesy::intermediate(w[0], w[1], 0.4).unwrap();
+            (at(start(i) + 3_600.0), between)
+        })
+        .collect();
+    t.record("offset", estimate_offset(&track, &references));
+    t
+}
+
 #[cfg(feature = "privacy")]
 fn privacy(points: &[Coordinate]) -> Transcript {
     use geocoordinates::privacy::{Precision, coarsen};
@@ -313,6 +391,10 @@ fn golden_hashes_match_the_pins() {
     families.push(("map", map(&points)));
     #[cfg(feature = "cluster")]
     families.push(("cluster", cluster(&points)));
+    #[cfg(feature = "index")]
+    families.push(("index", index(&points)));
+    #[cfg(feature = "geotag")]
+    families.push(("geotag", geotag(&points)));
     #[cfg(feature = "privacy")]
     families.push(("privacy", privacy(&points)));
     #[cfg(all(feature = "privacy", feature = "h3"))]
