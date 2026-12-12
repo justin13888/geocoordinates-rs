@@ -117,7 +117,11 @@ time = { version = "0.3", optional = true, default-features = false, features = 
 kml = { version = "0.13", optional = true, default-features = false }
 
 # Discrete global grid indexing (feature-gated — see [features]).
-h3o = { version = "0.10", optional = true }
+# Without its `std` feature h3o computes through `libm` rather than `std`'s
+# platform maths, so its cells are deterministic too. Cargo unifies features: a
+# build where another crate turns h3o's `std` back on gets the platform maths
+# (STABILIZATION.md, "Deterministic maths").
+h3o = { version = "0.10", optional = true, default-features = false }
 s2 = { version = "0.0.13", optional = true, default-features = false }
 
 # The GeoNames gazetteer `reverse-bundled` compiles in (feature-gated — see
