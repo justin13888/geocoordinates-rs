@@ -30,7 +30,7 @@ postinstall = "hk install --mise"
 
 [vars]
 # Flags shared by the mutation tasks: every workspace crate (the FFI mirror gates
-# each release, the gazetteer writes `reverse`'s data), all features.
+# each release), all features.
 mutants_flags = "--workspace --all-features"
 # Nightly whose rustdoc JSON the public API tasks read.
 public_api_toolchain = "nightly-2026-09-25"
@@ -97,7 +97,7 @@ if [ -z "$msrv" ]; then
     exit 1
 fi
 rustup toolchain install "$msrv" --profile minimal --no-self-update
-cargo "+$msrv" test --locked --features serde,wkt,gpx,kml,nmea,s2,index,exif,cluster,reverse-bundled,map,geotag,privacy
+cargo "+$msrv" test --locked --features serde,wkt,gpx,kml,nmea,s2,index,exif,cluster,map,geotag,privacy
 
 exceptions="$(sed -n '/^\[package\.metadata\.feature-rust-version\]$/,/^\[/ s/^\([a-z0-9_-]*\) = "\(.*\)"$/\1 \2/p' Cargo.toml)"
 if [ -z "$exceptions" ]; then
@@ -147,26 +147,6 @@ run = [
     "cargo test --no-default-features --features cluster",
     "cargo bench --no-run --no-default-features --features cluster --bench cluster",
 ]
-
-# The per-feature jobs for `reverse` and `reverse-bundled`: each one's tests and
-# doctests with no sibling feature beyond the `index` it builds on, the build
-# tool's own tests (its writer is the format the loader reads), the bundled data
-# crate's, and the benchmark target compiled.
-[tasks.reverse-test]
-description = "Test the reverse and reverse-bundled features alone and compile their benchmark"
-run = [
-    "cargo test --no-default-features --features reverse",
-    "cargo test --no-default-features --features reverse-bundled",
-    "cargo test -p geocoordinates-gazetteer",
-    "cargo test -p geocoordinates-geonames",
-    "cargo bench --no-run --no-default-features --features reverse-bundled --bench reverse",
-]
-
-# The bundled gazetteer must be the bytes `geocoordinates-gazetteer` wrote; GeoNames
-# keeps no past dumps, so they are pinned by SHA-256 (scripts/geonames_check.py).
-[tasks.geonames-check]
-description = "Fail when the bundled GeoNames gazetteer differs from its pinned SHA-256"
-run = 'python3 -I -B "{{ config_root }}/scripts/geonames_check.py"'
 
 # The per-feature job for `map`: its tests and doctests with no sibling feature
 # beyond the `cluster` it builds on, then again with `geojson`, which its GeoJSON

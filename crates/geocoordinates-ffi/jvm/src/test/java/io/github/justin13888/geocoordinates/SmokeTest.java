@@ -45,9 +45,7 @@ import static uniffi.geocoordinates_ffi.Geocoordinates_ffiKt.parseNmeaSentence;
 import static uniffi.geocoordinates_ffi.Geocoordinates_ffiKt.parseOptionsDefault;
 import static uniffi.geocoordinates_ffi.Geocoordinates_ffiKt.parseExif;
 import static uniffi.geocoordinates_ffi.Geocoordinates_ffiKt.parseWkt;
-import static uniffi.geocoordinates_ffi.Geocoordinates_ffiKt.placeNew;
 import static uniffi.geocoordinates_ffi.Geocoordinates_ffiKt.rawSourceNew;
-import static uniffi.geocoordinates_ffi.Geocoordinates_ffiKt.reverseOptionsDefault;
 import static uniffi.geocoordinates_ffi.Geocoordinates_ffiKt.s2Decode;
 import static uniffi.geocoordinates_ffi.Geocoordinates_ffiKt.s2Validate;
 import static uniffi.geocoordinates_ffi.Geocoordinates_ffiKt.tileValidate;
@@ -82,7 +80,6 @@ import uniffi.geocoordinates_ffi.ExifGps;
 import uniffi.geocoordinates_ffi.ExifRational;
 import uniffi.geocoordinates_ffi.Fix;
 import uniffi.geocoordinates_ffi.FormatOptions;
-import uniffi.geocoordinates_ffi.Gazetteer;
 import uniffi.geocoordinates_ffi.Gcj02;
 import uniffi.geocoordinates_ffi.GeoBounds;
 import uniffi.geocoordinates_ffi.GeoException;
@@ -96,11 +93,9 @@ import uniffi.geocoordinates_ffi.LengthUnit;
 import uniffi.geocoordinates_ffi.MgrsPrecision;
 import uniffi.geocoordinates_ffi.ParseErrorKind;
 import uniffi.geocoordinates_ffi.ParseOptions;
-import uniffi.geocoordinates_ffi.Place;
 import uniffi.geocoordinates_ffi.PointLabel;
 import uniffi.geocoordinates_ffi.Precision;
 import uniffi.geocoordinates_ffi.RawSource;
-import uniffi.geocoordinates_ffi.ReverseOptions;
 import uniffi.geocoordinates_ffi.S2CellId;
 import uniffi.geocoordinates_ffi.SnapGrid;
 import uniffi.geocoordinates_ffi.SpatialIndex;
@@ -517,30 +512,7 @@ class SmokeTest {
     }
 
     @Test
-    void placesAndExifTagsSetUnsignedFieldsFromJava() throws GeoException {
-        Coordinate nyc = coordinateNew(40.7128, -74.006, Crs.WGS84);
-        Place place = placeNew("Somewhere", nyc, "US", nyc, 0.0);
-        assertNull(Places.placePopulation(place));
-        long most = Long.parseUnsignedLong("18446744073709551615");
-        Places.setPlacePopulation(place, most);
-        assertEquals(most, Places.placePopulation(place));
-
-        // The fixture the Kotlin suite reads, relative to the Gradle project.
-        Gazetteer gazetteer =
-                Gazetteer.Companion.open("../../../src/reverse/data/fixture.gaz");
-        assertTrue(Gazetteers.gazetteerLen(gazetteer) > 0L);
-
-        ReverseOptions options = reverseOptionsDefault();
-        Places.setReverseOptionsMinPopulation(options, 1_000L);
-        assertEquals(1_000L, Places.reverseOptionsMinPopulation(options));
-        assertEquals(
-                options,
-                Places.reverseOptions(
-                        options.getLanguages(),
-                        options.getMaxDistanceM(),
-                        1_000L,
-                        options.getMinFeatureClass()));
-
+    void exifTagsSetUnsignedFieldsFromJava() throws GeoException {
         ExifRational.Unsigned ten = Exif.unsignedRational(10L, 1L);
         assertEquals(10L, Exif.unsignedRationalNumerator(ten));
         assertEquals(1L, Exif.unsignedRationalDenominator(ten));

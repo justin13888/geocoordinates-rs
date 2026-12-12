@@ -1,47 +1,12 @@
-// Java access to the reverse-geocoding, EXIF, privacy and error records with
+// Java access to the EXIF, privacy and error records with
 // unsigned fields (see Unsigned.kt).
 package io.github.justin13888.geocoordinates
 
 import uniffi.geocoordinates_ffi.ExifGps
 import uniffi.geocoordinates_ffi.ExifRational
-import uniffi.geocoordinates_ffi.FeatureClass
 import uniffi.geocoordinates_ffi.GeoException
-import uniffi.geocoordinates_ffi.Place
 import uniffi.geocoordinates_ffi.Precision
-import uniffi.geocoordinates_ffi.ReverseOptions
 import uniffi.geocoordinates_ffi.SnapGrid
-
-/** Java access to [Place.population] and [ReverseOptions.minPopulation], which are `u64`. */
-object Places {
-    /** [Place.population], or null where unknown. Build the rest of a place with `placeNew`. */
-    @JvmStatic
-    fun placePopulation(place: Place): Long? = place.population?.toLong()
-
-    /** Sets [Place.population]; null for unknown. */
-    @JvmStatic
-    fun setPlacePopulation(place: Place, population: Long?) {
-        place.population = population?.toULong()
-    }
-
-    /** A [ReverseOptions] record (`reverseOptionsDefault` gives the defaults). */
-    @JvmStatic
-    fun reverseOptions(
-        languages: List<String>,
-        maxDistanceM: Double,
-        minPopulation: Long,
-        minFeatureClass: FeatureClass?,
-    ): ReverseOptions = ReverseOptions(languages, maxDistanceM, minPopulation.toULong(), minFeatureClass)
-
-    /** [ReverseOptions.minPopulation]. */
-    @JvmStatic
-    fun reverseOptionsMinPopulation(options: ReverseOptions): Long = options.minPopulation.toLong()
-
-    /** Sets [ReverseOptions.minPopulation]. */
-    @JvmStatic
-    fun setReverseOptionsMinPopulation(options: ReverseOptions, minPopulation: Long) {
-        options.minPopulation = minPopulation.toULong()
-    }
-}
 
 /** Java access to [ExifGps] and [ExifRational.Unsigned], whose fields are unsigned. */
 object Exif {
@@ -86,7 +51,7 @@ object Privacy {
 
 /** Java access to [GeoException.InvalidCellId], whose offending id is `u64`. */
 object GeoErrors {
-    /** A [GeoException.InvalidCellId], for a foreign `ReverseGeocoder` or a test to throw. */
+    /** A [GeoException.InvalidCellId], for Java code or a test to build. */
     @JvmStatic
     fun invalidCellId(grid: String, value: Long): GeoException.InvalidCellId =
         GeoException.InvalidCellId(grid, value.toULong())

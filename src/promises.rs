@@ -37,8 +37,6 @@ fn public_types_are_send_and_sync() {
     assert_send_sync::<crate::exif::ExifOptions>();
     #[cfg(feature = "cluster")]
     assert_send_sync::<crate::cluster::ClusterIndexOptions>();
-    #[cfg(feature = "reverse")]
-    assert_send_sync::<crate::reverse::ReverseOptions>();
     #[cfg(feature = "geotag")]
     assert_send_sync::<crate::geotag::GeotagOptions>();
 }
@@ -292,19 +290,5 @@ fn feature_gated_types_hash_consistently() {
             ZoneAction::Strip,
             ZoneAction::Coarsen(precision(5)),
         ]);
-    }
-    #[cfg(feature = "reverse")]
-    {
-        use crate::reverse::FeatureClass;
-        let classes = [
-            FeatureClass::Section,
-            FeatureClass::Locality,
-            FeatureClass::Admin4Seat,
-            FeatureClass::Admin3Seat,
-            FeatureClass::Admin2Seat,
-            FeatureClass::Admin1Seat,
-            FeatureClass::Capital,
-        ];
-        assert_hash_consistent(&[classes, classes].concat());
     }
 }

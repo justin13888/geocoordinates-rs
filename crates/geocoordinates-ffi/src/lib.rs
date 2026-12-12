@@ -19,9 +19,6 @@
 //! | `SpatialIndex<T>` (generic, holds its entries) | the object [`SpatialIndex`] over coordinates, whose results carry each entry's build-list position for the caller's own payload lookup |
 //! | `ClusterIndex` (`insert` / `remove` take `&mut self`) | the object [`ClusterIndex`], whose updates take a lock |
 //! | `Approx<Coordinate>` inside a cluster | flat `centroid` and `centroid_max_error_m` fields on [`Cluster`] and [`MapCluster`] |
-//! | `ReverseGeocoder` trait | the foreign trait [`ReverseGeocoder`], which foreign code implements and [`reverse_geocode`] calls and checks; [`gazetteer_as_reverse_geocoder`] passes a [`Gazetteer`] as one |
-//! | `Approx<Coordinate>` inside a [`Place`] | flat `query` and `query_max_error_m` fields |
-//! | `Gazetteer::bundled` (`reverse-bundled`) | none: the bindings do not compile the dataset in; load a gazetteer file with [`Gazetteer::from_bytes`] or [`Gazetteer::open`] |
 //! | `map::clusters_to_geojson` (takes checked `MapCluster`s) | [`clusters_in_view_geojson`], the view query and the layer in one call, since a [`MapCluster`] record cannot become a checked core cluster again |
 //! | `map::MAX_LATITUDE` / `map::MAX_TILE_ZOOM` (constants) | [`web_mercator_max_latitude_deg`] / [`tile_max_zoom`] |
 //! | `cluster::MAX_ZOOM` (constant) | [`cluster_max_zoom`] |
@@ -97,7 +94,7 @@ uniffi::setup_scaffolding!();
 
 // Most modules mirror the core subsystem of the same name (`angle`, `china`,
 // `cluster`, `dgg`, `exif`, `fix`, `geodesy`, `geotag`, `grids`, `index`,
-// `map`, `privacy`, `reverse`). The rest regroup: `core` holds the crate-root
+// `map`, `privacy`). The rest regroup: `core` holds the crate-root
 // types (`Coordinate`, `Crs`, `Height`, `Length`, `LengthUnit`, `Approx`)
 // together with the runtime CRS conversion; `text` merges `format` with the
 // free-text and `geo:` URI readers of `parse`; `interchange` holds
@@ -124,7 +121,6 @@ mod index;
 mod interchange;
 mod map;
 mod privacy;
-mod reverse;
 mod text;
 
 pub use self::angle::*;
@@ -142,5 +138,4 @@ pub use self::index::*;
 pub use self::interchange::*;
 pub use self::map::*;
 pub use self::privacy::*;
-pub use self::reverse::*;
 pub use self::text::*;

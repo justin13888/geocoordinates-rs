@@ -1,9 +1,8 @@
-// Java access to the `SpatialIndex`, `Track` and `Gazetteer` methods and the
+// Java access to the `SpatialIndex` and `Track` methods and the
 // spatial-index record with unsigned values (see Unsigned.kt).
 package io.github.justin13888.geocoordinates
 
 import uniffi.geocoordinates_ffi.Coordinate
-import uniffi.geocoordinates_ffi.Gazetteer
 import uniffi.geocoordinates_ffi.GeoException
 import uniffi.geocoordinates_ffi.SpatialIndex
 import uniffi.geocoordinates_ffi.SpatialNeighbor
@@ -40,11 +39,4 @@ object Tracks {
     /** [Track.droppedUntimed]. */
     @JvmStatic
     fun trackDroppedUntimed(track: Track): Long = track.droppedUntimed().toLong()
-}
-
-/** Java access to the [Gazetteer] entry count, which is `u64`. */
-object Gazetteers {
-    /** [Gazetteer.len]. */
-    @JvmStatic
-    fun gazetteerLen(gazetteer: Gazetteer): Long = gazetteer.len().toLong()
 }
