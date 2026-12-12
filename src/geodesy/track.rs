@@ -9,7 +9,7 @@
 //! and a crossing is located with the gnomonic projection, which maps
 //! geodesics through its centre to straight lines.
 
-use geographiclib_rs::{DirectGeodesic, Geodesic, InverseGeodesic};
+use super::karney::{DirectGeodesic, Geodesic, InverseGeodesic};
 
 use super::geodesic::{finish, geodesic_for_pair, validate_pair};
 use super::spherical::{check_path, cross, great_circle_crossings};

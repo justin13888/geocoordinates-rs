@@ -5,7 +5,9 @@
 //! geodesics are delegated to
 //! [`geographiclib-rs`](https://docs.rs/geographiclib-rs) — the validated Rust
 //! port of Karney's GeographicLib (and the same engine the `geo` crate uses) —
-//! rather than re-deriving it. Everything else (haversine, ellipsoidal
+//! rather than re-deriving it. It is compiled in from a vendored fork that
+//! computes through `libm`, like the rest of the crate, so a geodesic is
+//! bit-identical on every target. Everything else (haversine, ellipsoidal
 //! rhumb/loxodrome, ECEF, ENU/NED/AER, datum/ellipsoid parameters tied to our
 //! [`Crs`](crate::Crs)) is implemented here directly.
 //!
@@ -80,6 +82,7 @@ mod ecef; // ECEF geocentric coordinates
 mod ellipsoid; // reference ellipsoid parameters
 mod frames; // local tangent frames (ENU/NED/AER)
 mod geodesic; // ellipsoidal (Karney) geodesics
+pub(crate) mod karney; // the vendored Karney geodesic engine (libm fork of geographiclib-rs)
 mod rhumb; // rhumb/loxodrome on the datum ellipsoid
 pub(crate) mod series; // Krüger n-series shared by rhumb lines and UTM
 mod spherical; // haversine, cross/along-track, intersection on the mean sphere

@@ -415,7 +415,7 @@ fn maidenhead_reference_and_decode() {
         corner_distance_m(area, 40.0, -76.0) + ROUNDING_MARGIN_M,
         1e-9,
     );
-    assert_close(area.max_error().meters(), 101_592.817_120_622_36, 1e-9);
+    assert_close(area.max_error().meters(), 101_592.817_120_623_8, 1e-9);
 }
 
 #[test]

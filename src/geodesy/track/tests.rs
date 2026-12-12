@@ -1,4 +1,4 @@
-use geographiclib_rs::{DirectGeodesic, Geodesic, InverseGeodesic};
+use crate::geodesy::karney::{DirectGeodesic, Geodesic, InverseGeodesic};
 use proptest::prelude::*;
 
 use super::*;

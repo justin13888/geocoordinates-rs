@@ -21,8 +21,18 @@ categories = ["science::geo", "mathematics", "parser-implementations"]
 # gazetteer `reverse-bundled` compiles in is the `geocoordinates-geonames` crate,
 # and the doctests' small fixture is left out, so the published crate's doctests
 # are not runnable (docs.rs never runs them).
+#
+# The four vendored Karney geodesic sources `src/geodesy/karney.rs` mounts, and
+# their MIT licence, ship from the `vendor/geographiclib-rs` submodule. It tracks
+# the fork's `vendor` branch, which has no `Cargo.toml`: `cargo package` leaves
+# out any directory beneath a nested manifest.
 include = [
     "/src/**/*.rs",
+    "/vendor/geographiclib-rs/src/geodesic.rs",
+    "/vendor/geographiclib-rs/src/geodesic_capability.rs",
+    "/vendor/geographiclib-rs/src/geodesic_line.rs",
+    "/vendor/geographiclib-rs/src/geomath.rs",
+    "/vendor/geographiclib-rs/LICENSE",
     "/LICENSE-APACHE",
     "/LICENSE-MIT",
     "/README.md",
@@ -91,7 +101,9 @@ thiserror = "2.0.18"
 # musl's libm rather than `std`, which calls the platform's C library, so every
 # result is bit-identical on every target. `clippy.toml` disallows the `std` forms.
 libm = "0.2.16"
-geographiclib-rs = { version = "0.2", default-features = false } # Karney geodesic engine
+# The Karney geodesic engine is not a dependency: a libm fork of geographiclib-rs
+# is vendored as the `vendor/geographiclib-rs` submodule and compiled in by
+# `src/geodesy/karney.rs`, so the geodesic is deterministic too.
 
 # Interchange-format parsers (feature-gated — see [features]).
 geojson = { version = "1.0", optional = true }
@@ -117,6 +129,9 @@ geocoordinates-geonames = { version = "0.14.2", path = "crates/geocoordinates-ge
 [dev-dependencies]
 proptest = { version = "1.11.0", default-features = false, features = ["std"] }
 serde_json = "1.0.150"
+# Used only by the vendored Karney geodesic's own unit tests, which run as part of
+# this crate's (see `src/geodesy/karney.rs`).
+approx = "0.5.1"
 # The only writer of the `reverse` feature's gazetteer format; the tests build their
 # fixtures with it. Path-only, so `cargo publish` drops it.
 geocoordinates-gazetteer = { path = "crates/geocoordinates-gazetteer" }

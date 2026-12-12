@@ -58,6 +58,8 @@ jobs:
       contents: write # upload the release asset, re-point the tag
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Plan release (version + publish)

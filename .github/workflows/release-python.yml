@@ -69,6 +69,8 @@ jobs:
           - { runner: macos-15, target: aarch64 }
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - name: Plan release (version + publish)
         id: plan
         uses: ./.github/actions/release-plan

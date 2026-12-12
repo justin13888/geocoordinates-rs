@@ -14,7 +14,7 @@
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
-use geographiclib_rs::{Geodesic, InverseGeodesic};
+use crate::geodesy::karney::{Geodesic, InverseGeodesic};
 
 use super::kdtree::KdTree;
 use crate::coord::{Coordinate, Crs};
