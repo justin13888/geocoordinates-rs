@@ -1,4 +1,4 @@
-# Non-required, side-by-side trial of vibe-check v0.2.0-rc.1. It runs next to
+# Non-required, side-by-side trial of vibe-check v0.2.0-rc.3. It runs next to
 # ci.yml without replacing any of it; the parity checklist and the decision to
 # replace the existing CI are tracked by the "Replace existing CI with
 # vibe-check" issue.
@@ -27,4 +27,4 @@ jobs:
       # parallel checks do not race rustup's first-time install.
       - name: Install the Rust toolchain
         run: rustup toolchain install
-      - uses: getkono/vibe-check@decf322ee2615905e007f62b74ebf421f0c61968 # v0.2.0-rc.1
+      - uses: getkono/vibe-check@40403e38b4d810c90c491ac21a7865d6d673ecba # v0.2.0-rc.3
