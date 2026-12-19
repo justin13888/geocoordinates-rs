@@ -6,3 +6,4 @@
 	path = vendor/open-location-code
 	url = https://github.com/google/open-location-code.git
 	shallow = true
+	ignore = dirty
