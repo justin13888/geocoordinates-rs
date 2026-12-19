@@ -195,12 +195,7 @@ pub fn midpoint(a: Coordinate, b: Coordinate) -> Result<Coordinate> {
 /// ```
 pub fn intermediate(a: Coordinate, b: Coordinate, fraction: f64) -> Result<Coordinate> {
     let g = geodesic_for_pair(a, b)?;
-    if !fraction.is_finite() || !(0.0..=1.0).contains(&fraction) {
-        return Err(Error::InvalidValue {
-            field: "fraction",
-            detail: "must be finite and in [0, 1]".into(),
-        });
-    }
+    validate_fraction(fraction)?;
     // The 4-tuple is (s12, azi1, azi2, a12); travel `fraction · s12` along azi1.
     let (s12, azi1, _, _): (f64, f64, f64, f64) = g.inverse(a.lat(), a.lon(), b.lat(), b.lon());
     let (lat, lon): (f64, f64) = g.direct(a.lat(), a.lon(), azi1, s12 * fraction);
@@ -271,6 +266,18 @@ pub(super) fn validate_pair(a: impl LatLon, b: impl LatLon) -> Result<()> {
         });
     }
     Ok(())
+}
+
+/// Checks that `fraction` is in `[0, 1]`, which NaN is not.
+pub(super) fn validate_fraction(fraction: f64) -> Result<()> {
+    if (0.0..=1.0).contains(&fraction) {
+        Ok(())
+    } else {
+        Err(Error::InvalidValue {
+            field: "fraction",
+            detail: "must be finite and in [0, 1]".into(),
+        })
+    }
 }
 
 pub(super) fn validate_bearing_and_distance(bearing_deg: f64, distance: Length) -> Result<()> {

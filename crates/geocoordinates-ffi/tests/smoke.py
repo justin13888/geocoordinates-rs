@@ -457,6 +457,16 @@ assert approx(
 )
 dest = gc.destination(wgs84_coord(0.0, 0.0), 90.0, 111_319.49)
 assert approx(dest.lon, 1.0, 1e-4)
+dest = gc.destination_spherical(wgs84_coord(0.0, 0.0), 90.0, 111_195.080_233)
+assert approx(dest.lon, 1.0, 1e-9)
+assert approx(
+    gc.initial_bearing_spherical_deg(wgs84_coord(0.0, 0.0), wgs84_coord(0.0, 1.0)), 90.0, 1e-9
+)
+third = gc.intermediate_spherical(wgs84_coord(0.0, 0.0), wgs84_coord(0.0, 30.0), 1 / 3)
+assert approx(third.lon, 10.0, 1e-9)
+assert approx(
+    gc.midpoint_spherical(wgs84_coord(0.0, 0.0), wgs84_coord(0.0, 30.0)).lon, 15.0, 1e-9
+)
 # The equator (eastbound) and the prime meridian (northbound) meet at Null Island.
 res = gc.intersection_spherical(
     wgs84_coord(0.0, -10.0), 90.0, wgs84_coord(-10.0, 0.0), 0.0

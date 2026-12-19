@@ -38,9 +38,9 @@ use std::path::{Path, PathBuf};
 
 /// The number of exports: free functions, object constructors and methods, and
 /// foreign-trait methods. Update it in the diff that adds or removes one.
-const EXPORTS: usize = 231;
+const EXPORTS: usize = 235;
 /// The number of those exports whose return type resolves to a `Result`.
-const FALLIBLE_EXPORTS: usize = 189;
+const FALLIBLE_EXPORTS: usize = 193;
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).expect("readable directory") {
@@ -218,6 +218,7 @@ const F64_PARAM_EXCEPTIONS: &[&str] = &[
     // fractional zoom level.
     "confidence_new(value)",
     "intermediate(fraction)",
+    "intermediate_spherical(fraction)",
     "world_pixel_from_coordinate(zoom)",
     "world_pixel_to_coordinate(zoom)",
     "fit_bounds(max_zoom)",
