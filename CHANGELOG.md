@@ -8,6 +8,27 @@ Versions are `0.x`; each minor may make breaking changes until `1.0`. See
 [STABILIZATION.md](STABILIZATION.md) for the stabilization ledger and the road to
 the 1.0 API freeze.
 
+## [0.15.1](https://github.com/justin13888/geocoordinates-rs/compare/v0.15.0...v0.15.1) - 2026-12-19
+
+### Added
+
+- add ShortPlusCode, with shorten and recover_nearest
+- add Geohash::bounds and PlusCode::bounds, the cell as a GeoBounds
+- add Mgrs::south_west, the corner of the square a reference names
+- add ExtendedUtm, UTM on the grid of a zone the caller chose
+- add the great-circle bearing, destination, midpoint and intermediate point
+- invert UPS latitude with the 6th-order series, from 0.05 mm to f64 round-off
+- raise the Krüger series to 6th order, so UTM and rhumb lines reach f64 round-off
+
+### Fixed
+
+- encode a Plus Code from the decimal a coordinate stands for
+
+### Other
+
+- name placewise as the boundary-based geocoder, and record #390
+- add google/open-location-code as a submodule, for its test data
+
 ## [0.15.0](https://github.com/justin13888/geocoordinates-rs/compare/v0.14.2...v0.15.0) - 2026-12-13
 
 ### Added
