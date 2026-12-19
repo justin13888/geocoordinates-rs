@@ -63,6 +63,25 @@ fn neighboring_plus_codes_share_their_edges_exactly() {
     }
 }
 
+/// A written edge belongs to the cell it starts, however its `f64` rounds.
+#[test]
+fn a_point_written_on_an_edge_starts_its_plus_code_cell() {
+    for (lat, lon, length, code) in [
+        (40.6, 129.7, 8, "8QGFJP22+"),
+        (0.0, 0.0, 10, "6FG22222+22"),
+        (-0.0, -0.0, 10, "6FG22222+22"),
+        // Just below an edge, by less than any cell.
+        (-1e-9, -1e-9, 10, "6CFXXXXX+XX"),
+        (-1e-300, -1e-300, 15, "6CFXXXXX+XXXXXXX"),
+        (1e-300, 1e-300, 10, "6FG22222+22"),
+        (90.0, 180.0, 10, "C2X2X2X2+X2"),
+        (-90.0, -180.0, 10, "22222222+22"),
+    ] {
+        let got = PlusCode::encode(wgs(lat, lon), length).unwrap();
+        assert_eq!(got.as_str(), code, "{lat} {lon}");
+    }
+}
+
 proptest::proptest! {
     #[test]
     fn a_cell_holds_its_point_and_its_center(
@@ -73,6 +92,12 @@ proptest::proptest! {
         let point = wgs(lat, lon);
         let hash = Geohash::encode(point, length).unwrap();
         proptest::prop_assert!(hash.bounds().contains(*hash.decode().value()).unwrap());
+        // A Plus Code's edges round as the point did, so this holds down to the
+        // finest cells.
+        for length in [2, 10, 11, 15] {
+            let code = PlusCode::encode(point, length).unwrap();
+            proptest::prop_assert!(code.bounds().contains(point).unwrap());
+        }
         // Encoding wraps the longitude first, which can move it by an ulp.
         let wrapped = wgs(lat, wrap_longitude(lon));
         proptest::prop_assert!(hash.bounds().contains(wrapped).unwrap());
