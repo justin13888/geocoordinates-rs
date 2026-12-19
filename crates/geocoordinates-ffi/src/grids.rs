@@ -411,6 +411,21 @@ pub fn mgrs_to_coordinate(mgrs: String) -> Result<ApproxCoordinate, GeoError> {
     Ok(approx_coordinate(parsed.to_coordinate()))
 }
 
+/// The south-west corner of the square an MGRS string names: the grid position
+/// its digits spell, in geodetic WGS-84 (within about 10 nm). South and west
+/// are the grid's, so the square is no latitude / longitude box. The corner is
+/// the nominal square's even where the grid-zone designator truncates it, and
+/// encoding it may name a neighboring square, as it lies on their shared edge.
+///
+/// # Errors
+/// `GeoError::InvalidGridRef` when the string is not a valid MGRS reference.
+#[uniffi::export]
+pub fn mgrs_south_west(mgrs: String) -> Result<Coordinate, GeoError> {
+    gc::grids::Mgrs::parse(&mgrs)
+        .map(|m| m.south_west().into())
+        .map_err(GeoError::from)
+}
+
 /// The square size implied by an MGRS string's digit count.
 ///
 /// # Errors

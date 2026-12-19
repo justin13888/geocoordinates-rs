@@ -19,7 +19,8 @@ use crate::grids::require_wgs84;
 use crate::grids::utm::{FALSE_NORTHING_SOUTH, Ups, Utm, UtmHemisphere, zone_span};
 use crate::units::Length;
 
-mod clip;
+mod clip; // truncation by the grid-zone designator
+mod corner; // the square's south-west corner
 mod strings;
 use clip::Gzd;
 
@@ -139,6 +140,8 @@ pub struct Mgrs {
     center: Center,
     /// The error bound of `center`, in ground meters.
     max_error_m: f64,
+    /// The nominal square's south-west corner.
+    corner: Center,
 }
 
 /// A point of an MGRS square in the projection its grid-zone designator
@@ -325,13 +328,17 @@ impl Mgrs {
             text.insert(0, '0');
         }
         let side = precision.side().meters();
-        let (center, max_error_m) = clip::settle(&text, precision.digits(), nominal, side, gzd)
-            .ok_or_else(|| Error::invalid_grid_ref("MGRS", s, "holds no point of its zone"))?;
+        let (easting, northing) = nominal.grid();
+        let ((center, max_error_m), corner) =
+            clip::settle(&text, precision.digits(), nominal, side, gzd)
+                .zip(nominal.at((easting - side / 2.0, northing - side / 2.0)))
+                .ok_or_else(|| Error::invalid_grid_ref("MGRS", s, "holds no point of its zone"))?;
         Ok(Mgrs {
             text,
             precision,
             center,
             max_error_m,
+            corner,
         })
     }
 }

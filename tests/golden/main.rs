@@ -199,6 +199,7 @@ fn grids(points: &[Coordinate]) -> Transcript {
         if let Ok(mgrs) = &mgrs {
             t.record(&format!("{i} mgrs"), mgrs.as_str());
             t.record(&format!("{i} mgrs back"), mgrs.to_coordinate());
+            t.record(&format!("{i} mgrs south-west"), mgrs.south_west());
         } else {
             t.record(&format!("{i} mgrs"), mgrs);
         }
