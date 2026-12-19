@@ -12405,10 +12405,9 @@ public func upsFromCoordinate(coord: Coordinate)throws  -> Ups  {
 }
 /**
  * UPS → geodetic WGS-84 coordinate, by the inverse polar stereographic
- * projection with a latitude series truncated at `e⁶` (about 0.05 mm; not
- * exact). The longitude is wrapped into `[-180, 180)`, and the point lies in
- * the record's polar cap, so `ups_from_coordinate` on it gives the record
- * back.
+ * projection (within about 10 nm, which is `f64` round-off). The longitude is
+ * wrapped into `[-180, 180)`, and the point lies in the record's polar cap, so
+ * `ups_from_coordinate` on it gives the record back.
  *
  * # Errors
  * `GeoError::InvalidValue` naming the field (`easting` or `northing`) when
@@ -13762,7 +13761,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_geocoordinates_ffi_checksum_func_ups_from_coordinate() != 46497) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_geocoordinates_ffi_checksum_func_ups_to_coordinate() != 60315) {
+    if (uniffi_geocoordinates_ffi_checksum_func_ups_to_coordinate() != 55129) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_geocoordinates_ffi_checksum_func_ups_validate() != 50782) {
