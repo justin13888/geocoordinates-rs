@@ -249,8 +249,8 @@ pub fn utm_validate(utm: Utm) -> Result<(), GeoError> {
     gc::grids::Utm::try_from(utm).map(drop)
 }
 
-/// UTM → geodetic WGS-84 coordinate, by the 4th-order Karney–Krüger inverse
-/// series (sub-millimeter within the UTM domain; not exact). The point lies
+/// UTM → geodetic WGS-84 coordinate, by the 6th-order Karney–Krüger inverse
+/// series (within about 10 nm, which is `f64` round-off). The point lies
 /// in the record's zone and hemisphere, so `utm_from_coordinate` on it gives
 /// the record back.
 ///

@@ -10,10 +10,10 @@ use crate::error::Error;
 use crate::geodesy::Ellipsoid;
 use crate::test_support::assert_close;
 
-/// Distance tolerance against RhumbSolve: 10 µm.
-const METERS: f64 = 1e-5;
-/// Angle tolerance against RhumbSolve: 1e-10° (about 10 µm on the ground).
-const DEGREES: f64 = 1e-10;
+/// Distance tolerance against RhumbSolve: 50 nm.
+const METERS: f64 = 5e-8;
+/// Angle tolerance against RhumbSolve: 1e-12° (about 0.1 µm on the ground).
+const DEGREES: f64 = 1e-12;
 
 fn c(lat: f64, lon: f64) -> Coordinate {
     Coordinate::wgs84(lat, lon).unwrap()
@@ -319,11 +319,11 @@ fn direct_from_inside_the_pole_band_may_leave_or_stay() {
     assert_eq!(p.lon(), 0.0);
     // A southward line leaves the band. RhumbSolve D 89.99999999999 0 225 1000
     // reaches 89°59'37.2092960924"N 081°09'43.0962803606"W. The latitude
-    // matches to 1e-10°. The longitude is only good to 0.02° (about 0.25 m
+    // matches to 1e-12°. The longitude is only good to 0.02° (about 0.25 m
     // here, where 1° of longitude is 12 m): f64 holds the start's 1.7e-13 rad
     // gap to the pole to only ~3 digits, and the longitude swept is
     // proportional to its logarithm. This line does not stay clear of the
-    // pole, so the module's sub-millimeter bound does not cover it.
+    // pole, so the module's bound does not cover it.
     let p = rhumb_destination(start, 225.0, m(1_000.0)).unwrap();
     assert_close(p.lat(), 89.993_669_248_914_56, DEGREES);
     assert_close(p.lon(), -81.161_971_188_989_06, 0.02);

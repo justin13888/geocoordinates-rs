@@ -11,10 +11,10 @@
 //! A rhumb line is straight in isometric latitude `ψ` and longitude `λ`, so its
 //! bearing is `atan2(Δλ, Δψ)`, and its length is the meridian arc it climbs,
 //! `ΔM`, divided by the cosine of that bearing. The isometric latitude is
-//! closed-form; the meridian arc and its inverse use the 4th-order Krüger
+//! closed-form; the meridian arc and its inverse use the 6th-order Krüger
 //! `n`-series that UTM uses, so the results agree with GeographicLib's
-//! `Rhumb` (Karney 2014) to well under a millimeter for any line that stays
-//! clear of the poles. They are not exact.
+//! `Rhumb` (Karney 2014) to within about 20 nm, which is `f64` round-off, for
+//! any line that stays clear of the poles.
 //!
 //! **Poles.** A rhumb line of any bearing other than due north or south
 //! spirals into a pole without ever reaching it, so a rhumb line to or from a
@@ -60,11 +60,10 @@ const POLE_TOLERANCE: f64 = 1e-12;
 /// ellipsoid of their shared [`Crs`]. Across the antimeridian the line takes
 /// the shorter way round.
 ///
-/// Not exact: the meridian arc uses the 4th-order Krüger `n`-series, which
-/// agrees with GeographicLib's `Rhumb` (Karney 2014) to well under a
-/// millimeter for any line that stays clear of the poles. To or from a pole
-/// the line is the meridian, so the
-/// distance is the meridian arc between the two latitudes.
+/// The meridian arc uses the 6th-order Krüger `n`-series, which agrees with
+/// GeographicLib's `Rhumb` (Karney 2014) to within about 20 nm for any line
+/// that stays clear of the poles. To or from a pole the line is the meridian,
+/// so the distance is the meridian arc between the two latitudes.
 ///
 /// # Errors
 ///
@@ -170,9 +169,9 @@ pub fn rhumb_bearing(a: impl LatLon, b: impl LatLon) -> Result<f64> {
 /// `bearing_deg` rhumb line, on the ellipsoid of `start.crs()`. Returns a
 /// coordinate in `start.crs()` with no height.
 ///
-/// Not exact: the meridian arc and its inverse use the 4th-order Krüger
-/// `n`-series, which agrees with GeographicLib's `Rhumb` (Karney 2014) to well
-/// under a millimeter for any line that stays clear of the poles. A meridional
+/// The meridian arc and its inverse use the 6th-order Krüger `n`-series, which
+/// agrees with GeographicLib's `Rhumb` (Karney 2014) to within about 20 nm for
+/// any line that stays clear of the poles. A meridional
 /// line (bearing 0° or 180°) passes over a pole onto the far meridian,
 /// `start.lon() + 180°`.
 ///
@@ -329,7 +328,7 @@ fn meridian_scale(series: KrugerSeries, psi1: f64, psi2: f64) -> f64 {
         // dM/dψ = A · dμ/dχ · dχ/dψ, with dχ/dψ = sech ψ = cos χ.
         let chi = libm::atan(t1);
         let mut d_mu_d_chi = 1.0;
-        for (j, alpha) in (1..=4u8).zip(&series.alpha) {
+        for (j, alpha) in (1u8..).zip(&series.alpha) {
             let j = f64::from(j);
             d_mu_d_chi += 2.0 * j * alpha * libm::cos(2.0 * j * chi);
         }
@@ -343,7 +342,7 @@ fn meridian_scale(series: KrugerSeries, psi1: f64, psi2: f64) -> f64 {
     );
     // Δμ = Δχ + Σ αⱼ (sin 2jχ₂ − sin 2jχ₁), each difference in product form.
     let mut d_mu = d_chi;
-    for (j, alpha) in (1..=4u8).zip(&series.alpha) {
+    for (j, alpha) in (1u8..).zip(&series.alpha) {
         let j = f64::from(j);
         d_mu += 2.0 * alpha * libm::cos(j * (chi1 + chi2)) * libm::sin(j * d_chi);
     }
