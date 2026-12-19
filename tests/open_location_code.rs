@@ -1,0 +1,47 @@
+//! `PlusCode` against the Open Location Code project's own test data, read from
+//! its repository: the `vendor/open-location-code` submodule.
+
+use geocoordinates::grids::PlusCode;
+
+/// The comma-separated fields of each data line.
+fn rows(csv: &'static str) -> impl Iterator<Item = Vec<&'static str>> {
+    csv.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(|line| line.split(',').collect())
+}
+
+fn number(field: &str) -> f64 {
+    field.parse().unwrap()
+}
+
+/// `code,length,latLo,lngLo,latHi,lngHi`. The data is rounded to about 1e-11°.
+#[test]
+fn bounds_match_the_decoding_data() {
+    let mut count = 0;
+    for row in rows(include_str!(
+        "../vendor/open-location-code/test_data/decoding.csv"
+    )) {
+        let cell = PlusCode::parse(row[0]).unwrap().bounds();
+        let got = [cell.south(), cell.west(), cell.north(), cell.east()];
+        for (got, want) in got.into_iter().zip(&row[2..6]) {
+            let want = number(want);
+            assert!((got - want).abs() < 1e-10, "{}: {got} vs {want}", row[0]);
+        }
+        count += 1;
+    }
+    assert!(count > 100, "only {count} rows read");
+}
+
+/// `code,isValid,isShort,isFull`.
+#[test]
+fn parse_accepts_exactly_the_full_codes_of_the_validity_data() {
+    let mut count = 0;
+    for row in rows(include_str!(
+        "../vendor/open-location-code/test_data/validityTests.csv"
+    )) {
+        assert_eq!(PlusCode::parse(row[0]).is_ok(), row[3] == "true", "{row:?}");
+        count += 1;
+    }
+    assert!(count > 20, "only {count} rows read");
+}

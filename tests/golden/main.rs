@@ -205,9 +205,11 @@ fn grids(points: &[Coordinate]) -> Transcript {
         }
         if let Ok(hash) = Geohash::encode(c, 9) {
             t.record(&format!("{i} geohash"), (hash.as_str(), hash.decode()));
+            t.record(&format!("{i} geohash bounds"), hash.bounds());
         }
         if let Ok(code) = PlusCode::encode(c, 11) {
             t.record(&format!("{i} plus code"), (code.as_str(), code.decode()));
+            t.record(&format!("{i} plus code bounds"), code.bounds());
         }
         if let Ok(locator) = Maidenhead::encode(c, 4) {
             t.record(

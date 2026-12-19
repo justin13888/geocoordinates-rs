@@ -4,7 +4,7 @@
 use geocoordinates as gc;
 
 use crate::core::approx_coordinate;
-use crate::{ApproxCoordinate, Coordinate, GeoError};
+use crate::{ApproxCoordinate, Coordinate, GeoBounds, GeoError};
 
 mod extended_utm; // UTM on the grid of a chosen zone
 pub use extended_utm::*;
@@ -34,6 +34,17 @@ pub fn plus_code_encode(coord: Coordinate, length: u8) -> Result<String, GeoErro
 pub fn plus_code_decode(code: String) -> Result<ApproxCoordinate, GeoError> {
     let pc = gc::grids::PlusCode::parse(&code).map_err(GeoError::from)?;
     Ok(approx_coordinate(pc.decode()))
+}
+
+/// The extent of a full Plus Code's cell, as a WGS-84 box. The box holds all
+/// four edges, though the north and east ones belong to the neighboring cells.
+///
+/// # Errors
+/// Returns a [`GeoError`] for a malformed or short code.
+#[uniffi::export]
+pub fn plus_code_bounds(code: String) -> Result<GeoBounds, GeoError> {
+    let pc = gc::grids::PlusCode::parse(&code).map_err(GeoError::from)?;
+    Ok(pc.bounds().into())
 }
 
 /// Validate a full Open Location Code and return its canonical (trimmed,
@@ -72,6 +83,17 @@ pub fn geohash_encode(coord: Coordinate, length: u8) -> Result<String, GeoError>
 pub fn geohash_decode(code: String) -> Result<ApproxCoordinate, GeoError> {
     let gh = gc::grids::Geohash::parse(&code).map_err(GeoError::from)?;
     Ok(approx_coordinate(gh.decode()))
+}
+
+/// The extent of a geohash cell, as a WGS-84 box. The box holds all four edges,
+/// though the north and east ones belong to the neighboring cells.
+///
+/// # Errors
+/// Returns a [`GeoError`] for empty, overlong, or non-base-32 input.
+#[uniffi::export]
+pub fn geohash_bounds(code: String) -> Result<GeoBounds, GeoError> {
+    let gh = gc::grids::Geohash::parse(&code).map_err(GeoError::from)?;
+    Ok(gh.bounds().into())
 }
 
 /// Validate a 1–12 character geohash and return its canonical (trimmed,

@@ -12354,6 +12354,20 @@ public func geotagOptionsDefault() -> GeotagOptions  {
 })
 }
 /**
+ * The extent of a geohash cell, as a WGS-84 box. The box holds all four edges,
+ * though the north and east ones belong to the neighboring cells.
+ *
+ * # Errors
+ * Returns a [`GeoError`] for empty, overlong, or non-base-32 input.
+ */
+public func geohashBounds(code: String)throws  -> GeoBounds  {
+    return try  FfiConverterTypeGeoBounds_lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
+    uniffi_geocoordinates_ffi_fn_func_geohash_bounds(
+        FfiConverterString.lower(code),$0
+    )
+})
+}
+/**
  * Validate a 1–12 character geohash and return its canonical (trimmed,
  * lowercase) form — the FFI form of `Geohash::parse` and
  * `Display`.
@@ -12534,6 +12548,20 @@ public func mgrsToCoordinate(mgrs: String)throws  -> ApproxCoordinate  {
     return try  FfiConverterTypeApproxCoordinate_lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
     uniffi_geocoordinates_ffi_fn_func_mgrs_to_coordinate(
         FfiConverterString.lower(mgrs),$0
+    )
+})
+}
+/**
+ * The extent of a full Plus Code's cell, as a WGS-84 box. The box holds all
+ * four edges, though the north and east ones belong to the neighboring cells.
+ *
+ * # Errors
+ * Returns a [`GeoError`] for a malformed or short code.
+ */
+public func plusCodeBounds(code: String)throws  -> GeoBounds  {
+    return try  FfiConverterTypeGeoBounds_lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
+    uniffi_geocoordinates_ffi_fn_func_plus_code_bounds(
+        FfiConverterString.lower(code),$0
     )
 })
 }
@@ -13971,6 +13999,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_geocoordinates_ffi_checksum_func_geotag_options_default() != 47694) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_geocoordinates_ffi_checksum_func_geohash_bounds() != 32909) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_geocoordinates_ffi_checksum_func_geohash_canonicalize() != 44917) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -14005,6 +14036,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_geocoordinates_ffi_checksum_func_mgrs_to_coordinate() != 28651) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_geocoordinates_ffi_checksum_func_plus_code_bounds() != 35409) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_geocoordinates_ffi_checksum_func_plus_code_canonicalize() != 48086) {

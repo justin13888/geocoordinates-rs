@@ -1,10 +1,11 @@
 //! Geohash (base-32 interleaved bisection).
 
-use super::{cell_center, midpoint};
+use super::{Cell, midpoint};
 use crate::angle::{clamp_latitude, wrap_longitude};
 use crate::approx::Approx;
 use crate::coord::Coordinate;
 use crate::error::{Error, Result};
+use crate::geodesy::GeoBounds;
 use crate::grids::require_wgs84;
 
 /// Geohash base-32 alphabet (omits `a`, `i`, `l`, `o`).
@@ -175,6 +176,32 @@ impl Geohash {
     /// ```
     #[must_use]
     pub fn decode(&self) -> Approx<Coordinate> {
+        self.cell().center()
+    }
+
+    /// The cell's extent, as a WGS-84 box.
+    ///
+    /// A cell owns its south and west edges; its north and east edges belong to
+    /// the neighbors (at the north pole and on 180°, where there is none, the
+    /// north edge is the cell's and 180° is read as −180°). [`GeoBounds`] holds
+    /// all four, so [`GeoBounds::contains`] accepts a point on an edge shared
+    /// with the next cell. The edges are exact.
+    ///
+    /// ```
+    /// use geocoordinates::grids::Geohash;
+    ///
+    /// let cell = Geohash::try_from("ezs42")?.bounds();
+    /// assert_eq!((cell.south(), cell.north()), (42.583_007_812_5, 42.626_953_125));
+    /// assert_eq!((cell.west(), cell.east()), (-5.625, -5.581_054_687_5));
+    /// # Ok::<(), geocoordinates::Error>(())
+    /// ```
+    #[must_use]
+    pub fn bounds(&self) -> GeoBounds {
+        self.cell().bounds()
+    }
+
+    /// The cell's edges, by bisection.
+    fn cell(&self) -> Cell {
         let (mut lat_lo, mut lat_hi) = (-90.0_f64, 90.0_f64);
         let (mut lon_lo, mut lon_hi) = (-180.0_f64, 180.0_f64);
         let mut even = true;
@@ -204,7 +231,12 @@ impl Geohash {
                 even = !even;
             }
         }
-        cell_center(lat_lo, lat_hi, lon_lo, lon_hi)
+        Cell {
+            south: lat_lo,
+            west: lon_lo,
+            north: lat_hi,
+            east: lon_hi,
+        }
     }
 }
 
