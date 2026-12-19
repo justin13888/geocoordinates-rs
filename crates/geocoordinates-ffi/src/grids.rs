@@ -312,10 +312,9 @@ pub fn ups_validate(ups: Ups) -> Result<(), GeoError> {
 }
 
 /// UPS → geodetic WGS-84 coordinate, by the inverse polar stereographic
-/// projection with a latitude series truncated at `e⁶` (about 0.05 mm; not
-/// exact). The longitude is wrapped into `[-180, 180)`, and the point lies in
-/// the record's polar cap, so `ups_from_coordinate` on it gives the record
-/// back.
+/// projection (within about 10 nm, which is `f64` round-off). The longitude is
+/// wrapped into `[-180, 180)`, and the point lies in the record's polar cap, so
+/// `ups_from_coordinate` on it gives the record back.
 ///
 /// # Errors
 /// `GeoError::InvalidValue` naming the field (`easting` or `northing`) when
