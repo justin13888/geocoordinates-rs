@@ -12465,8 +12465,8 @@ public func utmFromCoordinate(coord: Coordinate)throws  -> Utm  {
 })
 }
 /**
- * UTM → geodetic WGS-84 coordinate, by the 4th-order Karney–Krüger inverse
- * series (sub-millimeter within the UTM domain; not exact). The point lies
+ * UTM → geodetic WGS-84 coordinate, by the 6th-order Karney–Krüger inverse
+ * series (within about 10 nm, which is `f64` round-off). The point lies
  * in the record's zone and hemisphere, so `utm_from_coordinate` on it gives
  * the record back.
  *
@@ -13774,7 +13774,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_geocoordinates_ffi_checksum_func_utm_from_coordinate() != 34277) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_geocoordinates_ffi_checksum_func_utm_to_coordinate() != 49490) {
+    if (uniffi_geocoordinates_ffi_checksum_func_utm_to_coordinate() != 31388) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_geocoordinates_ffi_checksum_func_utm_validate() != 45880) {

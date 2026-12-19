@@ -1,7 +1,7 @@
 //! UTM (Universal Transverse Mercator) and UPS (Universal Polar Stereographic).
 //!
-//! Both projections are deterministic and invertible to well under a
-//! millimeter, so they return bare types rather than [`Approx`](crate::Approx)
+//! Both projections are deterministic and invertible to within about 10
+//! nanometers, so they return bare types rather than [`Approx`](crate::Approx)
 //! — but they are **not** exact.
 //!
 //! [`Utm`] and [`Ups`] are valid by construction: [`Utm::new`] / [`Ups::new`]
@@ -14,8 +14,10 @@
 //! [`Error::OutsideDomain`].
 //!
 //! The transverse Mercator forward/inverse use the Karney–Krüger `n`-series
-//! truncated at 4th order: sub-millimeter throughout a UTM zone (a round trip
-//! is stable to a few micrometers). The UPS forward is the closed-form
+//! truncated at 6th order, whose truncation error is below `f64` round-off
+//! throughout a UTM zone: easting, northing and the decoded position are
+//! within 10 nm of GeographicLib's exact transverse Mercator (5 nm at worst,
+//! 0.5 nm at the median, over 40 000 random points). The UPS forward is the closed-form
 //! conformal polar stereographic projection; its inverse recovers latitude
 //! from the conformal latitude with a series truncated at `e⁶`, accurate to
 //! about 0.05 mm.
@@ -61,7 +63,7 @@ const POLE_NORTHING: f64 = K0 * RECT_A * core::f64::consts::FRAC_PI_2;
 
 /// Degrees by which a decoded point may lie outside a projection's forward
 /// image and still count as inside it (≈ 0.1 mm of latitude): the inverse and
-/// forward series disagree by micrometers, so the projection of a point on an
+/// forward series disagree by nanometers, so the projection of a point on an
 /// image edge (80°S, a zone meridian, the 84°N cap) can decode a hair across
 /// it. Such a value is accepted, and decoding moves it onto the edge.
 const IMAGE_SLACK_DEG: f64 = 1e-9;
@@ -491,7 +493,7 @@ impl Utm {
 
         let t = SERIES.conformal_tan(phi);
         let xi_p = libm::atan2(t, libm::cos(d_lon));
-        let eta_p = libm::atanh(libm::sin(d_lon) / (1.0 + t * t).sqrt());
+        let eta_p = libm::asinh(libm::sin(d_lon) / libm::hypot(t, libm::cos(d_lon)));
 
         let (xi, eta) = SERIES.tm_from_conformal(xi_p, eta_p);
 
@@ -504,7 +506,7 @@ impl Utm {
             UtmHemisphere::North
         };
         // The forward image is, by definition, what this produces; `Utm::new`
-        // accepts it (its slack absorbs the inverse series' micrometers).
+        // accepts it (its slack absorbs the inverse series' round-off).
         Ok(Utm {
             zone,
             hemisphere,
@@ -513,8 +515,8 @@ impl Utm {
         })
     }
 
-    /// UTM → geodetic WGS-84 coordinate, by the 4th-order Karney–Krüger
-    /// inverse series (sub-millimeter within the UTM domain; not exact).
+    /// UTM → geodetic WGS-84 coordinate, by the 6th-order Karney–Krüger
+    /// inverse series (within about 10 nm, which is `f64` round-off).
     ///
     /// Infallible: the domain was validated at construction. The point is in
     /// the zone and hemisphere this value names, so
@@ -559,13 +561,12 @@ impl Utm {
 
         let (xi_p, eta_p) = SERIES.conformal_from_tm(xi, eta);
 
-        let chi = libm::asin(libm::sin(xi_p) / libm::cosh(eta_p));
-        // The shared helper sums the series in a different order from the
-        // term-by-term loop this function once ran. The latitude may change
-        // in its last bit (a few ulps, see `geodetic_from_conformal`). That
-        // is accepted so the series lives in one place.
+        // atan2 keeps full precision near the poles, where
+        // asin(sin ξ' / cosh η') loses digits.
+        let (sinh_eta, cos_xi) = (libm::sinh(eta_p), libm::cos(xi_p));
+        let chi = libm::atan2(libm::sin(xi_p), libm::hypot(sinh_eta, cos_xi));
         let lat = SERIES.geodetic_from_conformal(chi);
-        let lon = lon0 + libm::atan2(libm::sinh(eta_p), libm::cos(xi_p)).to_degrees();
+        let lon = lon0 + libm::atan2(sinh_eta, cos_xi).to_degrees();
         (clamp_latitude(lat.to_degrees()), lon)
     }
 }

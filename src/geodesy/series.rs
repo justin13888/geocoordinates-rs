@@ -3,9 +3,10 @@
 //! lines ([`rhumb`](super::rhumb)).
 //!
 //! Every series is in the third flattening `n = f / (2 − f)`, truncated at
-//! `n⁴` (Karney 2011, "Transverse Mercator with an accuracy of a few
-//! nanometers", eqs. 35–36). For the ellipsoids this crate names, `n⁵ ≈ 10⁻¹⁴`,
-//! so a truncated series is good to well under a micrometer of arc.
+//! `n⁶` (Karney 2011, "Transverse Mercator with an accuracy of a few
+//! nanometers", eqs. 35–36; the `δ` series is `C[φ, χ]` of Karney 2024, "On
+//! auxiliary latitudes"). For the ellipsoids this crate names, `n⁷ < 10⁻¹⁹`, so
+//! the truncation is below `f64` round-off.
 //!
 //! The latitudes involved:
 //!
@@ -18,21 +19,25 @@
 
 use crate::geodesy::Ellipsoid;
 
+/// The power of `n` every series is truncated at, and so its number of terms.
+const ORDER: usize = 6;
+
 /// The truncated Krüger series of one ellipsoid.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct KrugerSeries {
     /// Third flattening `n = f / (2 − f)`.
     pub(crate) n: f64,
-    /// Rectifying radius `A = a/(1+n)·(1 + n²/4 + n⁴/64)`, in meters.
+    /// Rectifying radius `A = a/(1+n)·(1 + n²/4 + n⁴/64 + n⁶/256)`, in
+    /// meters.
     pub(crate) rect_a: f64,
-    /// Conformal → rectifying coefficients α₁..α₄ (the transverse Mercator
+    /// Conformal → rectifying coefficients α₁..α₆ (the transverse Mercator
     /// forward series).
-    pub(crate) alpha: [f64; 4],
-    /// Rectifying → conformal coefficients β₁..β₄ (the transverse Mercator
+    pub(crate) alpha: [f64; ORDER],
+    /// Rectifying → conformal coefficients β₁..β₆ (the transverse Mercator
     /// inverse series).
-    pub(crate) beta: [f64; 4],
-    /// Conformal → geodetic latitude coefficients δ₁..δ₄.
-    pub(crate) delta: [f64; 4],
+    pub(crate) beta: [f64; ORDER],
+    /// Conformal → geodetic latitude coefficients δ₁..δ₆.
+    pub(crate) delta: [f64; ORDER],
 }
 
 impl KrugerSeries {
@@ -46,26 +51,45 @@ impl KrugerSeries {
         let n2 = n * n;
         let n3 = n2 * n;
         let n4 = n3 * n;
+        let n5 = n4 * n;
+        let n6 = n5 * n;
         KrugerSeries {
             n,
-            rect_a: (ellipsoid.semi_major().meters() / (1.0 + n)) * (1.0 + n2 / 4.0 + n4 / 64.0),
+            rect_a: (ellipsoid.semi_major().meters() / (1.0 + n))
+                * (1.0 + n2 / 4.0 + n4 / 64.0 + n6 / 256.0),
             alpha: [
-                0.5 * n - 2.0 / 3.0 * n2 + 5.0 / 16.0 * n3 + 41.0 / 180.0 * n4,
-                13.0 / 48.0 * n2 - 3.0 / 5.0 * n3 + 557.0 / 1440.0 * n4,
-                61.0 / 240.0 * n3 - 103.0 / 140.0 * n4,
-                49561.0 / 161_280.0 * n4,
+                0.5 * n - 2.0 / 3.0 * n2 + 5.0 / 16.0 * n3 + 41.0 / 180.0 * n4 - 127.0 / 288.0 * n5
+                    + 7891.0 / 37_800.0 * n6,
+                13.0 / 48.0 * n2 - 3.0 / 5.0 * n3 + 557.0 / 1440.0 * n4 + 281.0 / 630.0 * n5
+                    - 1_983_433.0 / 1_935_360.0 * n6,
+                61.0 / 240.0 * n3 - 103.0 / 140.0 * n4
+                    + 15_061.0 / 26_880.0 * n5
+                    + 167_603.0 / 181_440.0 * n6,
+                49_561.0 / 161_280.0 * n4 - 179.0 / 168.0 * n5 + 6_601_661.0 / 7_257_600.0 * n6,
+                34_729.0 / 80_640.0 * n5 - 3_418_889.0 / 1_995_840.0 * n6,
+                212_378_941.0 / 319_334_400.0 * n6,
             ],
             beta: [
-                0.5 * n - 2.0 / 3.0 * n2 + 37.0 / 96.0 * n3 - 1.0 / 360.0 * n4,
-                1.0 / 48.0 * n2 + 1.0 / 15.0 * n3 - 437.0 / 1440.0 * n4,
-                17.0 / 480.0 * n3 - 37.0 / 840.0 * n4,
-                4397.0 / 161_280.0 * n4,
+                0.5 * n - 2.0 / 3.0 * n2 + 37.0 / 96.0 * n3 - 1.0 / 360.0 * n4 - 81.0 / 512.0 * n5
+                    + 96_199.0 / 604_800.0 * n6,
+                1.0 / 48.0 * n2 + 1.0 / 15.0 * n3 - 437.0 / 1440.0 * n4 + 46.0 / 105.0 * n5
+                    - 1_118_711.0 / 3_870_720.0 * n6,
+                17.0 / 480.0 * n3 - 37.0 / 840.0 * n4 - 209.0 / 4480.0 * n5
+                    + 5569.0 / 90_720.0 * n6,
+                4397.0 / 161_280.0 * n4 - 11.0 / 504.0 * n5 - 830_251.0 / 7_257_600.0 * n6,
+                4583.0 / 161_280.0 * n5 - 108_847.0 / 3_991_680.0 * n6,
+                20_648_693.0 / 638_668_800.0 * n6,
             ],
             delta: [
-                2.0 * n - 2.0 / 3.0 * n2 - 2.0 * n3 + 116.0 / 45.0 * n4,
-                7.0 / 3.0 * n2 - 8.0 / 5.0 * n3 - 227.0 / 45.0 * n4,
-                56.0 / 15.0 * n3 - 136.0 / 35.0 * n4,
-                4279.0 / 630.0 * n4,
+                2.0 * n - 2.0 / 3.0 * n2 - 2.0 * n3 + 116.0 / 45.0 * n4 + 26.0 / 45.0 * n5
+                    - 2854.0 / 675.0 * n6,
+                7.0 / 3.0 * n2 - 8.0 / 5.0 * n3 - 227.0 / 45.0 * n4
+                    + 2704.0 / 315.0 * n5
+                    + 2323.0 / 945.0 * n6,
+                56.0 / 15.0 * n3 - 136.0 / 35.0 * n4 - 1262.0 / 105.0 * n5 + 73_814.0 / 2835.0 * n6,
+                4279.0 / 630.0 * n4 - 332.0 / 35.0 * n5 - 399_572.0 / 14_175.0 * n6,
+                4174.0 / 315.0 * n5 - 144_838.0 / 6237.0 * n6,
+                601_676.0 / 22_275.0 * n6,
             ],
         }
     }
@@ -75,11 +99,10 @@ impl KrugerSeries {
         2.0 * self.n.sqrt() / (1.0 + self.n)
     }
 
-    /// `tan χ = sinh ψ` of geodetic latitude `phi` (radians), in the form the
-    /// transverse Mercator forward uses. Infinite at a pole.
+    /// `tan χ = sinh ψ` of geodetic latitude `phi` (radians). Finite, if huge,
+    /// at a pole, as `π/2` is not an `f64`.
     pub(crate) fn conformal_tan(self, phi: f64) -> f64 {
-        let e = self.eccentricity();
-        libm::sinh(libm::atanh(libm::sin(phi)) - e * libm::atanh(e * libm::sin(phi)))
+        libm::sinh(self.isometric_latitude(phi))
     }
 
     /// Isometric latitude `ψ` of geodetic latitude `phi` (radians), finite and
@@ -92,7 +115,7 @@ impl KrugerSeries {
 
     /// Geodetic latitude of conformal latitude `chi` (radians).
     ///
-    /// The four `δ_j sin 2jχ` terms are summed first and then added to `chi`.
+    /// The `δ_j sin 2jχ` terms are summed first and then added to `chi`.
     /// The UTM inverse used to add each term to `chi` in turn. That order can
     /// round to a different last bit, at most a few ulps of the latitude
     /// (`geodetic_from_conformal_matches_the_term_by_term_order` bounds it).
@@ -130,10 +153,10 @@ impl KrugerSeries {
 }
 
 /// `(ξ + s·Σⱼ cⱼ sin(2jξ) cosh(2jη), η + s·Σⱼ cⱼ cos(2jξ) sinh(2jη))` for
-/// `j = 1..=4`, accumulated term by term onto `(ξ, η)`; `sign` (`s`) is `±1`.
-fn sum_complex(coefficients: [f64; 4], sign: f64, xi: f64, eta: f64) -> (f64, f64) {
+/// `j = 1..=ORDER`, accumulated term by term onto `(ξ, η)`; `sign` (`s`) is `±1`.
+fn sum_complex(coefficients: [f64; ORDER], sign: f64, xi: f64, eta: f64) -> (f64, f64) {
     let (mut out_xi, mut out_eta) = (xi, eta);
-    for (j, c) in (1..=4u8).zip(coefficients) {
+    for (j, c) in (1u8..).zip(coefficients) {
         let k = 2.0 * f64::from(j);
         let c = sign * c;
         out_xi += c * libm::sin(k * xi) * libm::cosh(k * eta);
@@ -142,10 +165,10 @@ fn sum_complex(coefficients: [f64; 4], sign: f64, xi: f64, eta: f64) -> (f64, f6
     (out_xi, out_eta)
 }
 
-/// `Σⱼ cⱼ · sin(2jx)` for `j = 1..=4`.
-fn sum_sin(coefficients: [f64; 4], x: f64) -> f64 {
+/// `Σⱼ cⱼ · sin(2jx)` for `j = 1..=ORDER`.
+fn sum_sin(coefficients: [f64; ORDER], x: f64) -> f64 {
     let mut sum = 0.0;
-    for (j, c) in (1..=4u8).zip(coefficients) {
+    for (j, c) in (1u8..).zip(coefficients) {
         sum += c * libm::sin(2.0 * f64::from(j) * x);
     }
     sum
@@ -206,7 +229,7 @@ mod tests {
         let s = KrugerSeries::WGS84;
         let term_by_term = |chi: f64| {
             let mut lat = chi;
-            for (j, c) in (1..=4u8).zip(&s.delta) {
+            for (j, c) in (1u8..).zip(&s.delta) {
                 lat += c * (2.0 * f64::from(j) * chi).sin();
             }
             lat
