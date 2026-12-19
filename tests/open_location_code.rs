@@ -2,7 +2,7 @@
 //! its repository: the `vendor/open-location-code` submodule.
 
 use geocoordinates::Coordinate;
-use geocoordinates::grids::PlusCode;
+use geocoordinates::grids::{PlusCode, ShortPlusCode};
 
 /// The comma-separated fields of each data line.
 fn rows(csv: &'static str) -> impl Iterator<Item = Vec<&'static str>> {
@@ -59,13 +59,49 @@ fn bounds_match_the_decoding_data() {
 
 /// `code,isValid,isShort,isFull`.
 #[test]
-fn parse_accepts_exactly_the_full_codes_of_the_validity_data() {
+fn parse_accepts_exactly_the_codes_of_the_validity_data() {
     let mut count = 0;
     for row in rows(include_str!(
         "../vendor/open-location-code/test_data/validityTests.csv"
     )) {
         assert_eq!(PlusCode::parse(row[0]).is_ok(), row[3] == "true", "{row:?}");
+        assert_eq!(
+            ShortPlusCode::parse(row[0]).is_ok(),
+            row[2] == "true",
+            "{row:?}"
+        );
         count += 1;
     }
     assert!(count > 20, "only {count} rows read");
+}
+
+/// `full code,lat,lng,shortcode,test_type`: `R` recovers only, `S` shortens
+/// only, `B` does both.
+#[test]
+fn shortening_and_recovering_match_the_short_code_data() {
+    let (mut shortened, mut recovered) = (0, 0);
+    for row in rows(include_str!(
+        "../vendor/open-location-code/test_data/shortCodeTests.csv"
+    )) {
+        let full = PlusCode::parse(row[0]).unwrap();
+        let reference = Coordinate::wgs84(number(row[1]), number(row[2])).unwrap();
+        if matches!(row[4], "S" | "B") {
+            let short = full.shorten(reference).unwrap();
+            assert_eq!(short.unwrap().as_str(), row[3], "{row:?}");
+            shortened += 1;
+        }
+        if matches!(row[4], "R" | "B") {
+            // A full code recovers to itself, which here is a parse.
+            let got = match ShortPlusCode::parse(row[3]) {
+                Ok(short) => short.recover_nearest(reference).unwrap(),
+                Err(_) => PlusCode::parse(row[3]).unwrap(),
+            };
+            assert_eq!(got, full, "{row:?}");
+            recovered += 1;
+        }
+    }
+    assert!(
+        shortened >= 15 && recovered >= 19,
+        "{shortened}, {recovered}"
+    );
 }

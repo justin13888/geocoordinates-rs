@@ -210,6 +210,13 @@ fn grids(points: &[Coordinate]) -> Transcript {
         if let Ok(code) = PlusCode::encode(c, 11) {
             t.record(&format!("{i} plus code"), (code.as_str(), code.decode()));
             t.record(&format!("{i} plus code bounds"), code.bounds());
+            // Far enough to step into the next cell over.
+            let near = Coordinate::wgs84((c.lat() + 0.2).min(90.0), c.lon());
+            if let Ok(Some(short)) = near.and_then(|near| code.shorten(near)) {
+                t.record(&format!("{i} short code"), short.as_str());
+                let back = short.recover_nearest(c).map(|code| code.to_string());
+                t.record(&format!("{i} short code back"), back);
+            }
         }
         if let Ok(locator) = Maidenhead::encode(c, 4) {
             t.record(

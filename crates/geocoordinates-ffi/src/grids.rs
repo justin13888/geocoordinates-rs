@@ -60,6 +60,47 @@ pub fn plus_code_canonicalize(code: String) -> Result<String, GeoError> {
         .map_err(Into::into)
 }
 
+/// The shortest form of a full Plus Code that still recovers to it from near
+/// `reference`, e.g. `9G8F+6W`, or nothing when `reference` is 0.3° or more from
+/// the cell's center in latitude or longitude or the code is padded.
+///
+/// # Errors
+/// Returns [`GeoError::InvalidGridRef`] for a malformed or short code,
+/// [`GeoError::CrsMismatch`] for a non-WGS-84 `reference`, and
+/// [`GeoError::OutOfRange`] / [`GeoError::InvalidValue`] (field `height`) for an
+/// invalid coordinate record.
+#[uniffi::export]
+pub fn plus_code_shorten(code: String, reference: Coordinate) -> Result<Option<String>, GeoError> {
+    let short = gc::grids::PlusCode::parse(&code)?.shorten(reference.try_into()?)?;
+    Ok(short.map(String::from))
+}
+
+/// The full Plus Code nearest `reference` that ends in the short code `code`.
+///
+/// # Errors
+/// Returns [`GeoError::InvalidGridRef`] for a malformed or full code,
+/// [`GeoError::CrsMismatch`] for a non-WGS-84 `reference`, and
+/// [`GeoError::OutOfRange`] / [`GeoError::InvalidValue`] (field `height`) for an
+/// invalid coordinate record.
+#[uniffi::export]
+pub fn short_plus_code_recover_nearest(
+    code: String,
+    reference: Coordinate,
+) -> Result<String, GeoError> {
+    let short = gc::grids::ShortPlusCode::parse(&code)?;
+    Ok(short.recover_nearest(reference.try_into()?)?.into())
+}
+
+/// Validate a short Plus Code and return its canonical (trimmed, uppercase)
+/// form: the FFI form of `ShortPlusCode::parse` and `Display`.
+///
+/// # Errors
+/// Returns [`GeoError::InvalidGridRef`] for a malformed or full code.
+#[uniffi::export]
+pub fn short_plus_code_canonicalize(code: String) -> Result<String, GeoError> {
+    Ok(gc::grids::ShortPlusCode::parse(&code)?.into())
+}
+
 /// Encode a WGS-84 coordinate to a geohash of `length` characters (1–12).
 ///
 /// # Errors

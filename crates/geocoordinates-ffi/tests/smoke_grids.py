@@ -16,3 +16,9 @@ cell = gc.geohash_bounds("ezs42")
 assert (cell.south, cell.west) == (42.5830078125, -5.625), cell
 cell = gc.plus_code_bounds("8FVC2222+22")
 assert (cell.south, cell.west, cell.north, cell.east) == (47.0, 8.0, 47.000125, 8.000125), cell
+
+zurich = wgs84_coord(47.4, 8.6)
+assert gc.plus_code_shorten("8FVC9G8F+6W", zurich) == "9G8F+6W"
+assert gc.plus_code_shorten("8FVC0000+", zurich) is None
+assert gc.short_plus_code_recover_nearest("9G8F+6W", zurich) == "8FVC9G8F+6W"
+assert gc.short_plus_code_canonicalize(" 9g8f+6w") == "9G8F+6W"

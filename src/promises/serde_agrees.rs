@@ -14,7 +14,9 @@ use crate::angle::{Ddm, Dms, Hemisphere};
 use crate::china::{BaiduMercator, Bd09, Gcj02, Wgs84};
 use crate::fix::{Accuracy, AccuracyKind, Confidence};
 use crate::geodesy::{Aer, DatumTransform, Ellipsoid, Enu, Helmert, Ned};
-use crate::grids::{Geohash, Maidenhead, Mgrs, MgrsPrecision, PlusCode, Ups, Utm, UtmHemisphere};
+use crate::grids::{
+    Geohash, Maidenhead, Mgrs, MgrsPrecision, PlusCode, ShortPlusCode, Ups, Utm, UtmHemisphere,
+};
 use crate::{Coordinate, Crs, Height, Length, Result};
 
 /// Fail the case unless `record` deserializes exactly when `built` is `Ok`,
@@ -290,6 +292,7 @@ proptest! {
         ),
     ) {
         agrees(json!(s), PlusCode::parse(&s))?;
+        agrees(json!(s), ShortPlusCode::parse(&s))?;
     }
 
     #[test]

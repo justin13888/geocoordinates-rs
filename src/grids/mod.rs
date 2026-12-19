@@ -1,7 +1,7 @@
 //! Projected and encoded grid systems.
 //!
-//! Currently: the encoded **Plus Codes** ([`PlusCode`]), **Geohash**
-//! ([`Geohash`]), and **Maidenhead** ([`Maidenhead`]) locators, and the
+//! Currently: the encoded **Plus Codes** ([`PlusCode`], and [`ShortPlusCode`]
+//! for one read next to a reference location), **Geohash** ([`Geohash`]), and **Maidenhead** ([`Maidenhead`]) locators, and the
 //! **UTM/UPS** projections ([`Utm`], [`Ups`], and [`ExtendedUtm`] in a zone the
 //! caller chooses) with their **MGRS** indexing
 //! ([`Mgrs`]). Every item is reached flat at `grids::NAME`.
@@ -44,7 +44,7 @@ mod utm; // transverse Mercator / polar stereographic
 
 #[cfg(feature = "privacy")]
 pub(crate) use encoded::GEOHASH_MAX_LENGTH;
-pub use encoded::{Geohash, Maidenhead, PlusCode};
+pub use encoded::{Geohash, Maidenhead, PlusCode, ShortPlusCode};
 pub use mgrs::{Mgrs, MgrsPrecision};
 pub use utm::{ExtendedUtm, Ups, Utm, UtmHemisphere};
 

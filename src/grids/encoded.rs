@@ -37,12 +37,14 @@ use crate::geodesy::{GeoBounds, GeoBoundsEdges, farthest_geodesic_m};
 mod geohash;
 mod maidenhead;
 mod plus_code;
+mod short_plus_code;
 
 #[cfg(feature = "privacy")]
 pub(crate) use geohash::GEOHASH_MAX_LENGTH;
 pub use geohash::Geohash;
 pub use maidenhead::Maidenhead;
 pub use plus_code::PlusCode;
+pub use short_plus_code::ShortPlusCode;
 
 /// The string conversions every code type shares: `TryFrom<String>` and
 /// `FromStr` (validating through the inherent `parse`), `From<Self> for String`,
@@ -96,7 +98,7 @@ macro_rules! string_conversions {
     )+};
 }
 
-string_conversions!(Geohash, Maidenhead, PlusCode);
+string_conversions!(Geohash, Maidenhead, PlusCode, ShortPlusCode);
 
 /// A cell's edges, in degrees. Every cell lies inside the globe: no latitude
 /// beyond ±90°, no longitude beyond ±180°.
