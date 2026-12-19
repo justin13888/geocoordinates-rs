@@ -1,7 +1,6 @@
 //! Open Location Code / Plus Codes (full codes only).
 
 use super::Cell;
-use crate::angle::{clamp_latitude, wrap_longitude};
 use crate::approx::Approx;
 use crate::coord::Coordinate;
 use crate::error::{Error, Result};
@@ -59,9 +58,11 @@ impl PlusCode {
     /// coordinate lies inside the returned cell).
     ///
     /// `length` is the number of significant digits: 2, 4, 6, 8, or 10
-    /// through 15. As in Google's reference `locationToIntegers`, the
-    /// full-precision latitude index is clamped below the north pole and the
-    /// longitude index wraps at the antimeridian, so the result always
+    /// through 15. The cell is the one holding the **decimal** the coordinate
+    /// stands for, the shortest that reads back as the same `f64`, so a point
+    /// written on a cell's south or west edge is in that cell: 129.7° starts an
+    /// 8-digit cell, though `129.7_f64` is a hair less. Latitude 90 encodes into the
+    /// northernmost row and longitude 180 as −180, so the result always
     /// validates.
     ///
     /// ```
@@ -71,6 +72,8 @@ impl PlusCode {
     /// let point = Coordinate::wgs84(47.000_062_5, 8.000_062_5)?;
     /// assert_eq!(PlusCode::encode(point, 10)?.as_str(), "8FVC2222+22");
     /// assert_eq!(PlusCode::encode(point, 4)?.as_str(), "8FVC0000+");
+    /// let edge = Coordinate::wgs84(40.6, 129.7)?;
+    /// assert_eq!(PlusCode::encode(edge, 8)?.bounds().west(), 129.7);
     /// assert!(matches!(PlusCode::encode(point, 9), Err(Error::InvalidValue { .. })));
     /// # Ok::<(), geocoordinates::Error>(())
     /// ```
@@ -86,35 +89,16 @@ impl PlusCode {
                 detail: "must be 2, 4, 6, 8, or 10 through 15".into(),
             });
         }
-        let lat = clamp_latitude(coord.lat());
-        let lon = wrap_longitude(coord.lon());
-
-        // Full-precision integer indices, floored so the point lies in its
-        // cell. Latitude 90 clamps into the last row (so the code decodes to
-        // the top cell) and longitude wraps at the antimeridian: `lon` is in
-        // [-180, 180), so its index is in [0, LON_UNITS], and only a longitude
-        // rounding up to 180 reaches LON_UNITS and wraps to 0.
-        let mut lat_val = ((lat * FINAL_LAT_PRECISION as f64).floor() as i64 + LAT_UNITS / 2)
-            .clamp(0, LAT_UNITS - 1);
-        let mut lon_val =
-            ((lon * FINAL_LON_PRECISION as f64).floor() as i64 + LON_UNITS / 2) % LON_UNITS;
-
-        // Build the full 15-digit code least-significant first.
-        let mut digits = [0u8; MAX_DIGIT_COUNT];
-        for i in 0..GRID_CODE_LENGTH {
-            let ndx = (lat_val % GRID_ROWS) * GRID_COLUMNS + (lon_val % GRID_COLUMNS);
-            digits[MAX_DIGIT_COUNT - 1 - i] = ALPHABET[ndx as usize];
-            lat_val /= GRID_ROWS;
-            lon_val /= GRID_COLUMNS;
-        }
-        for i in 0..(PAIR_CODE_LENGTH / 2) {
-            digits[PAIR_CODE_LENGTH - 1 - 2 * i] = ALPHABET[(lon_val % ENCODING_BASE) as usize];
-            digits[PAIR_CODE_LENGTH - 2 - 2 * i] = ALPHABET[(lat_val % ENCODING_BASE) as usize];
-            lat_val /= ENCODING_BASE;
-            lon_val /= ENCODING_BASE;
-        }
-
-        Ok(PlusCode(assemble(digits, usize::from(length))))
+        // Latitude 90 clamps into the last row, so its code decodes to the top
+        // cell, and longitude 180 wraps to the first column.
+        let lat_val =
+            (floor_units(coord.lat(), FINAL_LAT_PRECISION) + LAT_UNITS / 2).clamp(0, LAT_UNITS - 1);
+        let lon_val =
+            (floor_units(coord.lon(), FINAL_LON_PRECISION) + LON_UNITS / 2).rem_euclid(LON_UNITS);
+        Ok(PlusCode(assemble(
+            digits_of(lat_val, lon_val),
+            usize::from(length),
+        )))
     }
 
     /// The canonical (uppercase) Plus Code string.
@@ -251,6 +235,55 @@ impl PlusCode {
             ))
         }
     }
+}
+
+/// The whole units, at `per_degree` to a degree, in the decimal `degrees`
+/// stands for: the shortest one that reads back as the same `f64`, which is the
+/// number its author wrote. `⌊degrees × per_degree⌋` in `f64` instead puts
+/// 129.7°, which starts an 8-digit cell, in the cell to its west: `129.7_f64` is
+/// a hair under 129.7, and the product comes out as 1 062 502 399.999 999 9.
+fn floor_units(degrees: f64, per_degree: i64) -> i64 {
+    // `Display` writes that decimal in full, with no exponent.
+    let text = degrees.abs().to_string();
+    let (whole, fraction) = text.split_once('.').unwrap_or((&text, ""));
+    // At most 17 significant digits, so the product stays below 10^25.
+    let scaled = whole
+        .bytes()
+        .chain(fraction.bytes())
+        .fold(0_u128, |n, b| n * 10 + u128::from(b - b'0'))
+        * u128::from(per_degree.unsigned_abs());
+    let (units, exact) = match 10_u128.checked_pow(fraction.len() as u32) {
+        Some(divisor) => (scaled / divisor, scaled % divisor == 0),
+        // More than 38 decimal places: far below one unit.
+        None => (0, scaled == 0),
+    };
+    // A coordinate is at most 180°, so the count fits.
+    let units = units as i64;
+    if degrees >= 0.0 {
+        units
+    } else {
+        -units - i64::from(!exact)
+    }
+}
+
+/// The 15 digits of a full-precision cell, from its indices north of −90° and
+/// east of −180°.
+fn digits_of(mut lat_val: i64, mut lon_val: i64) -> [u8; MAX_DIGIT_COUNT] {
+    // Least significant first.
+    let mut digits = [0u8; MAX_DIGIT_COUNT];
+    for i in 0..GRID_CODE_LENGTH {
+        let ndx = (lat_val % GRID_ROWS) * GRID_COLUMNS + (lon_val % GRID_COLUMNS);
+        digits[MAX_DIGIT_COUNT - 1 - i] = ALPHABET[ndx as usize];
+        lat_val /= GRID_ROWS;
+        lon_val /= GRID_COLUMNS;
+    }
+    for i in 0..(PAIR_CODE_LENGTH / 2) {
+        digits[PAIR_CODE_LENGTH - 1 - 2 * i] = ALPHABET[(lon_val % ENCODING_BASE) as usize];
+        digits[PAIR_CODE_LENGTH - 2 - 2 * i] = ALPHABET[(lat_val % ENCODING_BASE) as usize];
+        lat_val /= ENCODING_BASE;
+        lon_val /= ENCODING_BASE;
+    }
+    digits
 }
 
 /// Insert the separator after position 8 and trim/pad the 15 digits to `length`.

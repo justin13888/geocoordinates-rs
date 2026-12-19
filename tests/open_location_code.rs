@@ -1,6 +1,7 @@
 //! `PlusCode` against the Open Location Code project's own test data, read from
 //! its repository: the `vendor/open-location-code` submodule.
 
+use geocoordinates::Coordinate;
 use geocoordinates::grids::PlusCode;
 
 /// The comma-separated fields of each data line.
@@ -13,6 +14,29 @@ fn rows(csv: &'static str) -> impl Iterator<Item = Vec<&'static str>> {
 
 fn number(field: &str) -> f64 {
     field.parse().unwrap()
+}
+
+/// `latitude,longitude,latitudeInteger,longitudeInteger,length,code`. The
+/// reference encoders clip and wrap an out-of-range position and cut a length
+/// past 15, which `Coordinate` and `encode` reject, so those rows are left out.
+#[test]
+fn encode_matches_every_row_of_the_encoding_data() {
+    let (mut count, mut skipped) = (0, 0);
+    for row in rows(include_str!(
+        "../vendor/open-location-code/test_data/encoding.csv"
+    )) {
+        let length: i32 = row[4].parse().unwrap();
+        let code = Coordinate::wgs84(number(row[0]), number(row[1]))
+            .and_then(|point| PlusCode::encode(point, u8::try_from(length).unwrap_or(0)));
+        match code {
+            Ok(code) => {
+                assert_eq!(code.as_str(), row[5], "{row:?}");
+                count += 1;
+            }
+            Err(_) => skipped += 1,
+        }
+    }
+    assert!(count > 250, "{count} rows checked, {skipped} skipped");
 }
 
 /// `code,length,latLo,lngLo,latHi,lngHi`. The data is rounded to about 1e-11°.
