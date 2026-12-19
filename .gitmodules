@@ -2,3 +2,7 @@
 	path = vendor/geographiclib-rs
 	url = https://github.com/justin13888/geographiclib-rs.git
 	branch = vendor
+[submodule "vendor/open-location-code"]
+	path = vendor/open-location-code
+	url = https://github.com/google/open-location-code.git
+	shallow = true
