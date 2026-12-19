@@ -74,6 +74,7 @@ impl core::panic::unwind_safe::UnwindSafe for geocoordinates::grids::ExtendedUtm
 pub struct geocoordinates::grids::Geohash(_)
 impl geocoordinates::grids::Geohash
 pub fn geocoordinates::grids::Geohash::as_str(&self) -> &str
+pub fn geocoordinates::grids::Geohash::bounds(&self) -> geocoordinates::geodesy::GeoBounds
 pub fn geocoordinates::grids::Geohash::decode(&self) -> geocoordinates::Approx<geocoordinates::Coordinate>
 pub fn geocoordinates::grids::Geohash::encode(geocoordinates::Coordinate, u8) -> geocoordinates::Result<Self>
 pub fn geocoordinates::grids::Geohash::parse(&str) -> geocoordinates::Result<Self>
@@ -192,6 +193,7 @@ impl core::panic::unwind_safe::UnwindSafe for geocoordinates::grids::Mgrs
 pub struct geocoordinates::grids::PlusCode(_)
 impl geocoordinates::grids::PlusCode
 pub fn geocoordinates::grids::PlusCode::as_str(&self) -> &str
+pub fn geocoordinates::grids::PlusCode::bounds(&self) -> geocoordinates::geodesy::GeoBounds
 pub fn geocoordinates::grids::PlusCode::decode(&self) -> geocoordinates::Approx<geocoordinates::Coordinate>
 pub fn geocoordinates::grids::PlusCode::encode(geocoordinates::Coordinate, u8) -> geocoordinates::Result<Self>
 impl geocoordinates::grids::PlusCode

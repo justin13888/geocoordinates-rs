@@ -1,10 +1,11 @@
 //! Open Location Code / Plus Codes (full codes only).
 
-use super::cell_center;
+use super::Cell;
 use crate::angle::{clamp_latitude, wrap_longitude};
 use crate::approx::Approx;
 use crate::coord::Coordinate;
 use crate::error::{Error, Result};
+use crate::geodesy::GeoBounds;
 use crate::grids::require_wgs84;
 
 /// A validated **full** Open Location Code / Plus Code, e.g. `87G7X2VV+2V`.
@@ -44,16 +45,6 @@ const MAX_DIGIT_COUNT: usize = 15;
 const ENCODING_BASE: i64 = 20;
 const GRID_ROWS: i64 = 5;
 const GRID_COLUMNS: i64 = 4;
-const LATITUDE_MAX: f64 = 90.0;
-const LONGITUDE_MAX: f64 = 180.0;
-/// Integer units per degree for the pair section (`20^3`).
-const PAIR_PRECISION: i64 = 8_000;
-/// Place value of the most-significant pair digit (`20^4`).
-const PAIR_FIRST_PLACE_VALUE: i64 = 160_000;
-/// Place value of the most-significant latitude grid digit (`5^4`).
-const GRID_LAT_FIRST_PLACE_VALUE: i64 = 625;
-/// Place value of the most-significant longitude grid digit (`4^4`).
-const GRID_LON_FIRST_PLACE_VALUE: i64 = 256;
 /// Integer units per degree of latitude at full precision (`8000 * 5^5`).
 const FINAL_LAT_PRECISION: i64 = 25_000_000;
 /// Integer units per degree of longitude at full precision (`8000 * 4^5`).
@@ -153,60 +144,65 @@ impl PlusCode {
     /// ```
     #[must_use]
     pub fn decode(&self) -> Approx<Coordinate> {
+        self.cell().center()
+    }
+
+    /// The cell's extent, as a WGS-84 box.
+    ///
+    /// A cell owns its south and west edges; its north and east edges belong to
+    /// the neighbors (at the north pole and on 180°, where there is none, the
+    /// north edge is the cell's and 180° is read as −180°). [`GeoBounds`] holds
+    /// all four, so [`GeoBounds::contains`] accepts a point on an edge shared
+    /// with the next cell. Each edge is the `f64` nearest its exact decimal
+    /// value, so neighboring cells agree on the edge they share.
+    ///
+    /// ```
+    /// use geocoordinates::grids::PlusCode;
+    ///
+    /// let cell = PlusCode::try_from("8FVC2222+22")?.bounds();
+    /// assert_eq!((cell.south(), cell.north()), (47.0, 47.000_125));
+    /// assert_eq!((cell.west(), cell.east()), (8.0, 8.000_125));
+    /// # Ok::<(), geocoordinates::Error>(())
+    /// ```
+    #[must_use]
+    pub fn bounds(&self) -> GeoBounds {
+        self.cell().bounds()
+    }
+
+    /// The cell's edges: sums of the digits' place values in units of a
+    /// 15-digit cell, exact until the one division each edge takes. Digits past
+    /// the 15th are ignored.
+    fn cell(&self) -> Cell {
+        let (mut south, mut west) = (-LAT_UNITS / 2, -LON_UNITS / 2);
+        // Twenty times the first pair's 20°, so that every pair divides by 20.
+        let (mut height, mut width) = (400 * FINAL_LAT_PRECISION, 400 * FINAL_LON_PRECISION);
         // Significant digits only (drop the separator and padding; `0` is never
         // an alphabet character, so it can only be padding).
-        let digits: Vec<i64> = self
+        let digits = self
             .0
             .bytes()
-            .filter_map(|b| ALPHABET.iter().position(|&a| a == b).map(|p| p as i64))
-            .collect();
-
-        let mut normal_lat = -(LATITUDE_MAX as i64) * PAIR_PRECISION;
-        let mut normal_lon = -(LONGITUDE_MAX as i64) * PAIR_PRECISION;
-        let mut grid_lat = 0i64;
-        let mut grid_lon = 0i64;
-
-        let pairs = digits.len().min(PAIR_CODE_LENGTH) / 2;
-        let mut place = PAIR_FIRST_PLACE_VALUE;
-        for pair in 0..pairs {
-            let i = pair * 2;
-            normal_lat += digits[i] * place;
-            normal_lon += digits[i + 1] * place;
-            if pair + 1 < pairs {
-                place /= ENCODING_BASE;
+            .filter_map(|b| ALPHABET.iter().position(|&a| a == b).map(|p| p as i64));
+        for (i, digit) in digits.take(MAX_DIGIT_COUNT).enumerate() {
+            if i >= PAIR_CODE_LENGTH {
+                height /= GRID_ROWS;
+                width /= GRID_COLUMNS;
+                south += digit / GRID_COLUMNS * height;
+                west += digit % GRID_COLUMNS * width;
+            } else if i % 2 == 0 {
+                height /= ENCODING_BASE;
+                south += digit * height;
+            } else {
+                width /= ENCODING_BASE;
+                west += digit * width;
             }
         }
-        let mut lat_resolution = place as f64 / PAIR_PRECISION as f64;
-        let mut lon_resolution = place as f64 / PAIR_PRECISION as f64;
-
-        if digits.len() > PAIR_CODE_LENGTH {
-            let mut row_place = GRID_LAT_FIRST_PLACE_VALUE;
-            let mut col_place = GRID_LON_FIRST_PLACE_VALUE;
-            let grid_digits = digits.len().min(MAX_DIGIT_COUNT);
-            let last = grid_digits - PAIR_CODE_LENGTH - 1;
-            for (offset, &digit) in digits[PAIR_CODE_LENGTH..grid_digits].iter().enumerate() {
-                grid_lat += (digit / GRID_COLUMNS) * row_place;
-                grid_lon += (digit % GRID_COLUMNS) * col_place;
-                if offset < last {
-                    row_place /= GRID_ROWS;
-                    col_place /= GRID_COLUMNS;
-                }
-            }
-            lat_resolution = row_place as f64 / FINAL_LAT_PRECISION as f64;
-            lon_resolution = col_place as f64 / FINAL_LON_PRECISION as f64;
+        let (lat, lon) = (FINAL_LAT_PRECISION as f64, FINAL_LON_PRECISION as f64);
+        Cell {
+            south: south as f64 / lat,
+            west: west as f64 / lon,
+            north: (south + height) as f64 / lat,
+            east: (west + width) as f64 / lon,
         }
-
-        // South-west corner, then the cell.
-        let lat_lo = normal_lat as f64 / PAIR_PRECISION as f64
-            + grid_lat as f64 / FINAL_LAT_PRECISION as f64;
-        let lon_lo = normal_lon as f64 / PAIR_PRECISION as f64
-            + grid_lon as f64 / FINAL_LON_PRECISION as f64;
-        cell_center(
-            lat_lo,
-            lat_lo + lat_resolution,
-            lon_lo,
-            lon_lo + lon_resolution,
-        )
     }
 }
 
@@ -320,9 +316,9 @@ fn is_valid_full(code: &str) -> bool {
     }
     // Range: the first latitude digit ≤ 8 (180°/20) and longitude ≤ 17 (360°/20).
     let first_lat = ALPHABET.iter().position(|&a| a == bytes[0]).unwrap_or(0) as i64;
-    if first_lat * ENCODING_BASE >= 2 * LATITUDE_MAX as i64 {
+    if first_lat * ENCODING_BASE >= 180 {
         return false;
     }
     let first_lon = ALPHABET.iter().position(|&a| a == bytes[1]).unwrap_or(0) as i64;
-    first_lon * ENCODING_BASE < 2 * LONGITUDE_MAX as i64
+    first_lon * ENCODING_BASE < 360
 }

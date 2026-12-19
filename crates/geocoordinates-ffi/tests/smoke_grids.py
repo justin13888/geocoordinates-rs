@@ -11,3 +11,8 @@ assert approx(gc.extended_utm_to_coordinate(x).lon, 15.0, 1e-9)
 
 corner = gc.mgrs_south_west("18TWL8307")
 assert approx(gc.utm_from_coordinate(corner).easting_m, 583_000.0, 1e-6), corner
+
+cell = gc.geohash_bounds("ezs42")
+assert (cell.south, cell.west) == (42.5830078125, -5.625), cell
+cell = gc.plus_code_bounds("8FVC2222+22")
+assert (cell.south, cell.west, cell.north, cell.east) == (47.0, 8.0, 47.000125, 8.000125), cell
