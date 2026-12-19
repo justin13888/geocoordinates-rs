@@ -8,6 +8,8 @@
 //! [`Ecef::try_to_coordinate`]'s closed-form inverse, on the ellipsoid of the
 //! origin's own datum. The origin and the target must share one classic datum
 //! (WGS-84, NAD27, Tokyo, Pulkovo-1942) and carry ellipsoidal heights, if any.
+//! A raw [`Ecef`] position goes through [`Ecef::try_to_coordinate`], which costs
+//! a few nanometers of round-off near the Earth.
 //!
 //! Each frame value is valid by construction: build one with [`Enu::new`],
 //! [`Ned::new`], or [`Aer::new`], which reject non-finite components, an
