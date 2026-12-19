@@ -58,7 +58,9 @@ a system library or multi-megabyte external data.
 and pass its tag values in), polygon/line geometry operations such as area,
 point-in-polygon, simplification and hull (use [`geo`](https://crates.io/crates/geo)),
 rendering static map images, and reverse geocoding (naming the place a point is in
-needs boundary polygons and a data pipeline; use a boundary-based geocoder).
+needs boundary polygons and a data pipeline; use
+[placewise](https://github.com/amolvenkataraman/placewise), a boundary-based
+geocoder, as [below](#naming-places-with-placewise)).
 
 ## Flagship example
 
@@ -79,6 +81,49 @@ interchange and sensor ingestion, classic and China datums, geodesics, frames,
 projected/encoded grids, serde round trips, and typed failures. It does not
 exercise the feature-gated photo-library subsystems (`index`, `exif`, `cluster`,
 `map`, `geotag`, `privacy`); their per-feature test tasks below do.
+
+## Naming places with placewise
+
+[placewise](https://github.com/amolvenkataraman/placewise) is an offline,
+boundary-based geocoder: it answers with the place whose boundary holds a point,
+where this crate answers only with numbers. It takes WGS-84 degrees and nothing
+else, so this crate's part is to get there, and to turn an uncertain or extended
+position into an area:
+
+```rust
+use geocoordinates::{Coordinate, Crs, Length};
+use geocoordinates::geodesy::GeoBounds;
+use geocoordinates::map::Tile; // the `map` feature
+
+// 1. A fix on a Chinese datum: convert it first. The result carries the error
+//    the inverse adds.
+let fix = Coordinate::gcj02(31.2304, 121.4737)?.try_to_crs(Crs::Wgs84)?;
+let point = *fix.value();
+
+// 2. A fix with an accuracy radius: look up the box that holds the whole circle.
+let radius = Length::from_meters(65.0 + fix.max_error().meters());
+let circle = GeoBounds::from_points([point])?.expand_by(radius)?;
+
+// 3. A map tile: look up its extent. A tile of a WGS-84 basemap only; convert
+//    the corners of a GCJ-02 one as in step 1.
+let tile = Tile::from_coordinate(point, 14)?.bounds(Crs::Wgs84);
+```
+
+Hand the numbers to placewise, here in Python:
+
+```python
+import placewise
+
+placewise.lookup(point.lat, point.lon)
+placewise.lookup_area(circle.south, circle.west, circle.north, circle.east)
+placewise.lookup_area(tile.south, tile.west, tile.north, tile.east)
+```
+
+Both sides read a box whose west edge lies east of its east edge as one that
+crosses the antimeridian, so the edges pass through unchanged. The Python
+bindings of this crate give the same values through `convert`,
+`geo_bounds_from_points`, `geo_bounds_expand_by`, `tile_from_coordinate` and
+`tile_bounds`.
 
 ## Minimum supported Rust version
 
