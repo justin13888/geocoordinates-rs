@@ -117,7 +117,7 @@ Every export follows one scheme, so a name reads the same in every language
   in `_px` (`tile_px`, `padding_px`). A record field holding meters ends in
   `_m` the same way, whether it is a magnitude or a projected or Cartesian
   component: `Ecef` `x_m` / `y_m` / `z_m`, `Enu` `east_m` / `north_m` /
-  `up_m`, `Ned` `north_m` / `east_m` / `down_m`, `Utm` and `Ups`
+  `up_m`, `Ned` `north_m` / `east_m` / `down_m`, `Utm`, `ExtendedUtm` and `Ups`
   `easting_m` / `northing_m`, `BaiduMercator` and `WebMercator` `x_m` /
   `y_m`, `Helmert` `tx_m` / `ty_m` / `tz_m`, `Aer` `range_m`, and
   `ApproxWgs84` `max_error_m`. Exceptions, where the unit is already fixed elsewhere or there is
@@ -152,7 +152,7 @@ Every export follows one scheme, so a name reads the same in every language
   names for the text readers.
 - **`<record>_validate` for every invariant record.** `Coordinate`, `Wgs84`,
   `Gcj02`, `Bd09`, `BaiduMercator`, `Dms`, `Ddm`, `Ellipsoid`, `Enu`, `Ned`,
-  `Aer`, `Ecef`, `DatumTransform`, `Utm`, `Ups`, `H3Cell` (`h3_validate`),
+  `Aer`, `Ecef`, `DatumTransform`, `Utm`, `ExtendedUtm`, `Ups`, `H3Cell` (`h3_validate`),
   `S2CellId` (`s2_validate`), `Accuracy`, `Confidence`, `GeoBounds`, `Cluster`,
   `Visit`, `WebMercator`, `Tile`, `Viewport`, `Camera`, `Precision` and
   `ExclusionZone` each have one. No

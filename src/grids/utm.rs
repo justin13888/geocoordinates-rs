@@ -29,8 +29,10 @@ use crate::geodesy::Ellipsoid;
 use crate::geodesy::series::KrugerSeries;
 use crate::grids::require_wgs84;
 
+mod extended;
 mod ups;
 
+pub use extended::ExtendedUtm;
 pub(crate) use ups::UPS_K0;
 pub use ups::Ups;
 
@@ -88,6 +90,16 @@ fn snap(v: f64, lo: f64, hi: f64) -> Option<f64> {
         .then(|| v.clamp(lo, hi))
 }
 
+/// The latitude of the hemisphere's part of the UTM band, `[0, 84)` (north) or
+/// `[-80, 0)` (south), that a decoded `lat` stands for, or `None` where it
+/// lies more than [`IMAGE_SLACK_DEG`] outside.
+fn snap_latitude(hemisphere: UtmHemisphere, lat: f64) -> Option<f64> {
+    match hemisphere {
+        UtmHemisphere::North => snap(lat, 0.0, below(84.0)),
+        UtmHemisphere::South => snap(lat, -80.0, below(0.0)),
+    }
+}
+
 /// The point of `zone`'s forward image in `hemisphere` that a decoded
 /// `(lat, lon)` stands for — `lon` unwrapped, the zone's central meridian
 /// plus the inverse's offset — or the [`Utm`] field to blame where it lies more than
@@ -102,11 +114,7 @@ fn utm_image(
     lat: f64,
     lon: f64,
 ) -> core::result::Result<(f64, f64), &'static str> {
-    let (lo, hi) = match hemisphere {
-        UtmHemisphere::North => (0.0, below(84.0)),
-        UtmHemisphere::South => (-80.0, below(0.0)),
-    };
-    let lat = snap(lat, lo, hi).ok_or("northing")?;
+    let lat = snap_latitude(hemisphere, lat).ok_or("northing")?;
     // The Norway and Svalbard bands change a zone's span at 56°, 64° and
     // 72°N, so a latitude within the slack of one may need the far side.
     let edges = [56.0, 64.0, 72.0]
@@ -204,6 +212,16 @@ fn check_range(field: &'static str, value: f64, lo: f64, hi: f64) -> Result<()> 
     }
 }
 
+/// `InvalidValue` for `"northing"` unless it lies between the equator and the
+/// hemisphere's pole.
+fn check_northing(hemisphere: UtmHemisphere, northing: f64) -> Result<()> {
+    let (lo, hi) = match hemisphere {
+        UtmHemisphere::North => (0.0, POLE_NORTHING),
+        UtmHemisphere::South => (FALSE_NORTHING_SOUTH - POLE_NORTHING, FALSE_NORTHING_SOUTH),
+    };
+    check_range("northing", northing, lo, hi)
+}
+
 /// `InvalidValue { field: "zone" }` unless `zone` is in `1..=60`.
 fn check_zone(zone: u8) -> Result<()> {
     if (1..=60).contains(&zone) {
@@ -213,6 +231,24 @@ fn check_zone(zone: u8) -> Result<()> {
             field: "zone",
             detail: format!("UTM zone {zone} is outside 1..=60"),
         })
+    }
+}
+
+/// `OutsideDomain { operation: "UTM" }` unless the latitude is in the UTM band.
+fn check_band(coord: Coordinate) -> Result<()> {
+    if (-80.0..84.0).contains(&coord.lat()) {
+        Ok(())
+    } else {
+        Err(outside_utm(coord))
+    }
+}
+
+/// [`Error::OutsideDomain`] for a point UTM does not cover.
+fn outside_utm(coord: Coordinate) -> Error {
+    Error::OutsideDomain {
+        operation: "UTM",
+        lat: coord.lat(),
+        lon: coord.lon(),
     }
 }
 
@@ -301,15 +337,8 @@ impl Utm {
     /// UTM band `[-80, 84)` — 84°N itself is UPS territory.
     pub fn zone_for(coord: Coordinate) -> Result<u8> {
         require_wgs84(coord)?;
-        let (lat, lon) = (coord.lat(), coord.lon());
-        if !(-80.0..84.0).contains(&lat) {
-            return Err(Error::OutsideDomain {
-                operation: "UTM",
-                lat,
-                lon,
-            });
-        }
-        Ok(zone_in_band(lat, lon))
+        check_band(coord)?;
+        Ok(zone_in_band(coord.lat(), coord.lon()))
     }
 
     /// The central meridian (degrees) of a UTM zone.
@@ -391,11 +420,7 @@ impl Utm {
     ) -> Result<Utm> {
         check_zone(zone)?;
         check_range("easting", easting, MIN_EASTING, MAX_EASTING)?;
-        let (lo, hi) = match hemisphere {
-            UtmHemisphere::North => (0.0, POLE_NORTHING),
-            UtmHemisphere::South => (FALSE_NORTHING_SOUTH - POLE_NORTHING, FALSE_NORTHING_SOUTH),
-        };
-        check_range("northing", northing, lo, hi)?;
+        check_northing(hemisphere, northing)?;
         Ok(Utm {
             zone,
             hemisphere,
@@ -487,24 +512,7 @@ impl Utm {
     pub fn try_from_coordinate(coord: Coordinate) -> Result<Utm> {
         let zone = Utm::zone_for(coord)?;
         let (lat, lon) = (coord.lat(), coord.lon());
-        let lon0 = central_meridian(zone);
-        let phi = lat.to_radians();
-        let d_lon = (lon - lon0).to_radians();
-
-        let t = SERIES.conformal_tan(phi);
-        let xi_p = libm::atan2(t, libm::cos(d_lon));
-        let eta_p = libm::asinh(libm::sin(d_lon) / libm::hypot(t, libm::cos(d_lon)));
-
-        let (xi, eta) = SERIES.tm_from_conformal(xi_p, eta_p);
-
-        let easting = FALSE_EASTING + K0 * RECT_A * eta;
-        let mut northing = K0 * RECT_A * xi;
-        let hemisphere = if lat < 0.0 {
-            northing += FALSE_NORTHING_SOUTH;
-            UtmHemisphere::South
-        } else {
-            UtmHemisphere::North
-        };
+        let (hemisphere, easting, northing) = project(lat, lon - central_meridian(zone));
         // The forward image is, by definition, what this produces; `Utm::new`
         // accepts it (its slack absorbs the inverse series' round-off).
         Ok(Utm {
@@ -551,24 +559,50 @@ impl Utm {
     /// `[-90, 90]`, the longitude unwrapped (the central meridian plus the
     /// series' offset, so a zone 1 point west of 180° comes out below −180).
     fn inverse(self) -> (f64, f64) {
-        let lon0 = central_meridian(self.zone);
-        let n0 = match self.hemisphere {
-            UtmHemisphere::North => 0.0,
-            UtmHemisphere::South => FALSE_NORTHING_SOUTH,
-        };
-        let xi = (self.northing - n0) / (K0 * RECT_A);
-        let eta = (self.easting - FALSE_EASTING) / (K0 * RECT_A);
-
-        let (xi_p, eta_p) = SERIES.conformal_from_tm(xi, eta);
-
-        // atan2 keeps full precision near the poles, where
-        // asin(sin ξ' / cosh η') loses digits.
-        let (sinh_eta, cos_xi) = (libm::sinh(eta_p), libm::cos(xi_p));
-        let chi = libm::atan2(libm::sin(xi_p), libm::hypot(sinh_eta, cos_xi));
-        let lat = SERIES.geodetic_from_conformal(chi);
-        let lon = lon0 + libm::atan2(sinh_eta, cos_xi).to_degrees();
-        (clamp_latitude(lat.to_degrees()), lon)
+        let (lat, d_lon) = unproject(self.hemisphere, self.easting, self.northing);
+        (lat, central_meridian(self.zone) + d_lon)
     }
+}
+
+/// The transverse Mercator forward: the hemisphere, easting and northing
+/// (false origin applied) of latitude `lat`, `d_lon` degrees east of the
+/// central meridian.
+fn project(lat: f64, d_lon: f64) -> (UtmHemisphere, f64, f64) {
+    let d_lon = d_lon.to_radians();
+    let t = SERIES.conformal_tan(lat.to_radians());
+    let xi_p = libm::atan2(t, libm::cos(d_lon));
+    let eta_p = libm::asinh(libm::sin(d_lon) / libm::hypot(t, libm::cos(d_lon)));
+    let (xi, eta) = SERIES.tm_from_conformal(xi_p, eta_p);
+    let easting = FALSE_EASTING + K0 * RECT_A * eta;
+    let northing = K0 * RECT_A * xi;
+    if lat < 0.0 {
+        (
+            UtmHemisphere::South,
+            easting,
+            northing + FALSE_NORTHING_SOUTH,
+        )
+    } else {
+        (UtmHemisphere::North, easting, northing)
+    }
+}
+
+/// The inverse of [`project`]: the latitude, clamped into `[-90, 90]`, and
+/// the degrees east of the central meridian.
+fn unproject(hemisphere: UtmHemisphere, easting: f64, northing: f64) -> (f64, f64) {
+    let n0 = match hemisphere {
+        UtmHemisphere::North => 0.0,
+        UtmHemisphere::South => FALSE_NORTHING_SOUTH,
+    };
+    let xi = (northing - n0) / (K0 * RECT_A);
+    let eta = (easting - FALSE_EASTING) / (K0 * RECT_A);
+    let (xi_p, eta_p) = SERIES.conformal_from_tm(xi, eta);
+    // atan2 keeps full precision near the poles, where asin(sin ξ' / cosh η')
+    // loses digits.
+    let (sinh_eta, cos_xi) = (libm::sinh(eta_p), libm::cos(xi_p));
+    let chi = libm::atan2(libm::sin(xi_p), libm::hypot(sinh_eta, cos_xi));
+    let lat = SERIES.geodetic_from_conformal(chi);
+    let d_lon = libm::atan2(sinh_eta, cos_xi).to_degrees();
+    (clamp_latitude(lat.to_degrees()), d_lon)
 }
 
 impl TryFrom<Coordinate> for Utm {

@@ -47,6 +47,30 @@ impl core::marker::Unpin for geocoordinates::grids::UtmHemisphere
 impl core::marker::UnsafeUnpin for geocoordinates::grids::UtmHemisphere
 impl core::panic::unwind_safe::RefUnwindSafe for geocoordinates::grids::UtmHemisphere
 impl core::panic::unwind_safe::UnwindSafe for geocoordinates::grids::UtmHemisphere
+pub struct geocoordinates::grids::ExtendedUtm
+impl geocoordinates::grids::ExtendedUtm
+pub fn geocoordinates::grids::ExtendedUtm::easting_m(self) -> f64
+pub fn geocoordinates::grids::ExtendedUtm::hemisphere(self) -> geocoordinates::grids::UtmHemisphere
+pub fn geocoordinates::grids::ExtendedUtm::new(u8, geocoordinates::grids::UtmHemisphere, f64, f64) -> geocoordinates::Result<Self>
+pub fn geocoordinates::grids::ExtendedUtm::northing_m(self) -> f64
+pub fn geocoordinates::grids::ExtendedUtm::to_coordinate(self) -> geocoordinates::Coordinate
+pub fn geocoordinates::grids::ExtendedUtm::try_from_coordinate(geocoordinates::Coordinate, u8) -> geocoordinates::Result<Self>
+pub fn geocoordinates::grids::ExtendedUtm::zone(self) -> u8
+impl core::clone::Clone for geocoordinates::grids::ExtendedUtm
+pub fn geocoordinates::grids::ExtendedUtm::clone(&self) -> Self
+impl core::cmp::PartialEq for geocoordinates::grids::ExtendedUtm
+pub fn geocoordinates::grids::ExtendedUtm::eq(&self, &Self) -> bool
+impl core::fmt::Debug for geocoordinates::grids::ExtendedUtm
+pub fn geocoordinates::grids::ExtendedUtm::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for geocoordinates::grids::ExtendedUtm
+impl core::marker::StructuralPartialEq for geocoordinates::grids::ExtendedUtm
+impl core::marker::Freeze for geocoordinates::grids::ExtendedUtm
+impl core::marker::Send for geocoordinates::grids::ExtendedUtm
+impl core::marker::Sync for geocoordinates::grids::ExtendedUtm
+impl core::marker::Unpin for geocoordinates::grids::ExtendedUtm
+impl core::marker::UnsafeUnpin for geocoordinates::grids::ExtendedUtm
+impl core::panic::unwind_safe::RefUnwindSafe for geocoordinates::grids::ExtendedUtm
+impl core::panic::unwind_safe::UnwindSafe for geocoordinates::grids::ExtendedUtm
 pub struct geocoordinates::grids::Geohash(_)
 impl geocoordinates::grids::Geohash
 pub fn geocoordinates::grids::Geohash::as_str(&self) -> &str
