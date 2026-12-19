@@ -2,7 +2,8 @@
 //!
 //! [`haversine_distance`], the cross/along-track pair
 //! ([`cross_track_distance_spherical`] / [`along_track_distance_spherical`]),
-//! and the great-circle [`intersection_spherical`] model the Earth as a sphere
+//! the great-circle [`intersection_spherical`], and the bearing, destination
+//! and interpolation in [`direct`] model the Earth as a sphere
 //! of radius `MEAN_EARTH_RADIUS_M`, so they are approximate by construction:
 //! a great-circle distance differs from the ellipsoidal geodesic by up to
 //! about 0.56% (see [`haversine_distance`]). They are implemented here
@@ -10,8 +11,8 @@
 //!
 //! The sphere is not any datum's surface, so the measurements accept any
 //! shared [`Crs`](crate::Crs) and measure its latitudes and longitudes as
-//! given. [`intersection_spherical`] produces a position, and so rejects
-//! GCJ-02 and BD-09 like the ellipsoidal producers do. At a pole, a bearing is
+//! given. The functions that produce a position reject
+//! GCJ-02 and BD-09, like the ellipsoidal producers do. At a pole, a bearing is
 //! taken against the meridian of the coordinate's own longitude, as in
 //! the ellipsoidal routines (see [`geodesy`](super)).
 
@@ -23,8 +24,14 @@ use crate::coord::{Coordinate, LatLon};
 use crate::error::{Error, Result};
 use crate::units::{Length, finite};
 
+mod direct;
+
+pub use direct::{
+    destination_spherical, initial_bearing_spherical, intermediate_spherical, midpoint_spherical,
+};
+
 /// IUGG mean Earth radius R1 = (2a + b) / 3, in meters, used by every
-/// spherical routine: haversine, cross/along-track, and intersection.
+/// spherical routine.
 pub(super) const MEAN_EARTH_RADIUS_M: f64 = 6_371_008.8;
 
 /// Cheap spherical (haversine) distance — approximate, named for clarity.

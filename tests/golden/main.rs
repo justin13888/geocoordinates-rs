@@ -24,9 +24,11 @@ use geocoordinates::china::{BaiduMercator, Wgs84};
 use geocoordinates::format::{FormatOptions, format};
 use geocoordinates::geodesy::{
     Ecef, Enu, GeoBounds, along_track_distance, along_track_distance_spherical,
-    cross_track_distance, cross_track_distance_spherical, destination, final_bearing,
-    geodesic_distance, haversine_distance, initial_bearing, intermediate, intersection,
-    intersection_spherical, midpoint, rhumb_bearing, rhumb_destination, rhumb_distance,
+    cross_track_distance, cross_track_distance_spherical, destination, destination_spherical,
+    final_bearing, geodesic_distance, haversine_distance, initial_bearing,
+    initial_bearing_spherical, intermediate, intermediate_spherical, intersection,
+    intersection_spherical, midpoint, midpoint_spherical, rhumb_bearing, rhumb_destination,
+    rhumb_distance,
 };
 use geocoordinates::grids::{Geohash, Maidenhead, Mgrs, MgrsPrecision, PlusCode, Ups, Utm};
 use geocoordinates::parse::parse_coordinate;
@@ -132,6 +134,16 @@ fn geodesy(points: &[Coordinate]) -> Transcript {
         t.record(
             &format!("{i} atrack s"),
             along_track_distance_spherical(p, a, b),
+        );
+        t.record(&format!("{i} initial s"), initial_bearing_spherical(a, b));
+        t.record(&format!("{i} midpoint s"), midpoint_spherical(a, b));
+        t.record(
+            &format!("{i} intermediate s"),
+            intermediate_spherical(a, b, 0.25),
+        );
+        t.record(
+            &format!("{i} destination s"),
+            destination_spherical(a, 37.0, far),
         );
         t.record(&format!("{i} cross"), intersection(a, 30.0, b, 300.0));
         t.record(

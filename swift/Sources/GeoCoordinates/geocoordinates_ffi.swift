@@ -12010,6 +12010,86 @@ public func rhumbDistanceM(a: Coordinate, b: Coordinate)throws  -> Double  {
 })
 }
 /**
+ * The point reached from `start` along the great circle that leaves on
+ * `bearing_deg`, after `distance_m` meters on the mean sphere; the result
+ * keeps the CRS of `start` and has no height. Approximate: within 0.56% of
+ * `distance_m` from `destination`.
+ *
+ * # Errors
+ * `GeoError::CrsMismatch` for a GCJ-02 / BD-09 start;
+ * `GeoError::InvalidValue` for a non-finite bearing (field `bearing_deg`) or a
+ * non-finite or negative distance (field `distance`); `GeoError::OutOfRange`
+ * / `GeoError::InvalidValue` for an invalid coordinate record.
+ */
+public func destinationSpherical(start: Coordinate, bearingDeg: Double, distanceM: Double)throws  -> Coordinate  {
+    return try  FfiConverterTypeCoordinate_lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
+    uniffi_geocoordinates_ffi_fn_func_destination_spherical(
+        FfiConverterTypeCoordinate_lower(start),
+        FfiConverterDouble.lower(bearingDeg),
+        FfiConverterDouble.lower(distanceM),$0
+    )
+})
+}
+/**
+ * Initial bearing of the great circle from `a` to `b` on the mean sphere, in
+ * degrees `[0, 360)` — the FFI form of the core
+ * `geodesy::initial_bearing_spherical`. Approximate: within 0.2° of
+ * `initial_bearing_deg` for points less than 120° of arc apart, and further
+ * off towards antipodal ones. From a pole the bearing follows the meridian of
+ * `a`'s own longitude.
+ *
+ * # Errors
+ * `GeoError::CrsMismatch` when the coordinates are in different reference
+ * systems; `GeoError::InvalidValue` (field `points`) when `a` and `b` are the
+ * same place, which has no bearing; `GeoError::OutOfRange` /
+ * `GeoError::InvalidValue` for an invalid coordinate record.
+ */
+public func initialBearingSphericalDeg(a: Coordinate, b: Coordinate)throws  -> Double  {
+    return try  FfiConverterDouble.lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
+    uniffi_geocoordinates_ffi_fn_func_initial_bearing_spherical_deg(
+        FfiConverterTypeCoordinate_lower(a),
+        FfiConverterTypeCoordinate_lower(b),$0
+    )
+})
+}
+/**
+ * The point a `fraction` (0.0 → `a`, 1.0 → `b`) of the way along the great
+ * circle from `a` to `b` on the mean sphere (their shared CRS kept, with no
+ * height). Approximate: for points less than 120° of arc apart, within 0.2% of
+ * the distance between them from `intermediate`.
+ *
+ * # Errors
+ * As [`midpoint_spherical`], and `GeoError::InvalidValue` (field `fraction`)
+ * when `fraction` is not finite or not in `[0, 1]`.
+ */
+public func intermediateSpherical(a: Coordinate, b: Coordinate, fraction: Double)throws  -> Coordinate  {
+    return try  FfiConverterTypeCoordinate_lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
+    uniffi_geocoordinates_ffi_fn_func_intermediate_spherical(
+        FfiConverterTypeCoordinate_lower(a),
+        FfiConverterTypeCoordinate_lower(b),
+        FfiConverterDouble.lower(fraction),$0
+    )
+})
+}
+/**
+ * The midpoint of the great circle from `a` to `b` on the mean sphere (their
+ * shared CRS kept, with no height). Approximate, as
+ * [`intermediate_spherical`] is.
+ *
+ * # Errors
+ * `GeoError::CrsMismatch` when the coordinates are in different reference
+ * systems, or are GCJ-02 / BD-09; `GeoError::OutOfRange` /
+ * `GeoError::InvalidValue` for an invalid coordinate record.
+ */
+public func midpointSpherical(a: Coordinate, b: Coordinate)throws  -> Coordinate  {
+    return try  FfiConverterTypeCoordinate_lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
+    uniffi_geocoordinates_ffi_fn_func_midpoint_spherical(
+        FfiConverterTypeCoordinate_lower(a),
+        FfiConverterTypeCoordinate_lower(b),$0
+    )
+})
+}
+/**
  * Along-track distance (meters) from `start` to the foot of the perpendicular
  * from `point` onto the geodesic path `start` → `end`, on the ellipsoid of
  * their shared CRS (negative behind `start`). Near a point where every foot
@@ -13690,6 +13770,18 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_geocoordinates_ffi_checksum_func_rhumb_distance_m() != 2188) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_geocoordinates_ffi_checksum_func_destination_spherical() != 37336) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_geocoordinates_ffi_checksum_func_initial_bearing_spherical_deg() != 38634) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_geocoordinates_ffi_checksum_func_intermediate_spherical() != 27240) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_geocoordinates_ffi_checksum_func_midpoint_spherical() != 1666) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_geocoordinates_ffi_checksum_func_along_track_distance_m() != 5337) {

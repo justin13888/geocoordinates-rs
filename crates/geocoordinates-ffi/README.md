@@ -138,7 +138,7 @@ Every export follows one scheme, so a name reads the same in every language
     carry the tag's raw value, not a crate magnitude;
   - a dimensionless value has no unit to name: a confidence in `[0, 1]`
     (`confidence_new(value)`), a fraction of a path
-    (`intermediate(fraction)`), a fractional zoom level (`zoom` in
+    (`intermediate(fraction)`, `intermediate_spherical(fraction)`), a fractional zoom level (`zoom` in
     `world_pixel_from_coordinate`, `world_pixel_to_coordinate`,
     `clusters_in_view` and `clusters_in_view_geojson`, `max_zoom` in
     `fit_bounds`), a sign (`hemisphere_sign` returns `-1.0` or `+1.0`), and

@@ -1,8 +1,9 @@
 //! Geodesy: ellipsoids, ECEF and local tangent frames, and the mean-sphere
 //! distance, with the ellipsoidal geodesics and rhumb lines in `geodesic`,
 //! the `GeoBounds` record and its `geo_bounds_*` functions in `bounds`, the
-//! cross/along-track and intersection routines in `track`, and the core's
-//! classic-datum Helmert transforms in `datum`.
+//! cross/along-track and intersection routines in `track`, the mean-sphere
+//! bearings and positions in `spherical`, and the core's classic-datum Helmert
+//! transforms in `datum`.
 
 use geocoordinates as gc;
 
@@ -14,6 +15,8 @@ mod datum; // Helmert parameters and the classic-datum transforms built on them
 pub use datum::*;
 mod geodesic; // ellipsoidal geodesics and rhumb lines
 pub use geodesic::*;
+mod spherical; // bearings and positions on the mean sphere
+pub use spherical::*;
 mod track; // cross/along-track and intersection, spherical and ellipsoidal
 pub use track::*;
 

@@ -244,6 +244,46 @@ fn midpoint_and_intermediate_lie_on_the_geodesic() {
 }
 
 #[test]
+fn spherical_bearing_and_positions_are_pinned() {
+    close(
+        initial_bearing_spherical_deg(wgs84(0.0, 0.0), wgs84(0.0, -10.0)).unwrap(),
+        270.0,
+        1e-12,
+    );
+    // Thirty degrees of the mean sphere, over the pole.
+    let over = destination_spherical(wgs84(80.0, 20.0), 0.0, 30.0 * 111_195.080_233_532_9).unwrap();
+    close(over.lat, 70.0, 1e-9);
+    close(over.lon, -160.0, 1e-9);
+    let third = intermediate_spherical(wgs84(0.0, 0.0), wgs84(0.0, 30.0), 1.0 / 3.0).unwrap();
+    close(third.lat, 0.0, 1e-12);
+    close(third.lon, 10.0, 1e-12);
+    let mid = midpoint_spherical(wgs84(0.0, 170.0), wgs84(0.0, -170.0)).unwrap();
+    close(mid.lon.abs(), 180.0, 1e-12);
+}
+
+#[test]
+fn spherical_exports_reject_mixed_datums_and_bad_input() {
+    let gcj = coordinate_new(39.9, 116.4, Crs::Gcj02).unwrap();
+    assert!(crs_mismatch(initial_bearing_spherical_deg(new_york(), gcj)));
+    assert!(crs_mismatch(destination_spherical(gcj, 0.0, 1.0)));
+    assert!(crs_mismatch(midpoint_spherical(gcj, gcj)));
+    assert!(crs_mismatch(intermediate_spherical(new_york(), gcj, 0.5)));
+    let invalid = |result: Result<Coordinate, GeoError>, name: &str| match result {
+        Err(GeoError::InvalidValue { field, .. }) => assert_eq!(field, name),
+        other => panic!("expected InvalidValue, got {other:?}"),
+    };
+    invalid(destination_spherical(new_york(), 0.0, -1.0), "distance");
+    invalid(
+        intermediate_spherical(new_york(), london(), 1.5),
+        "fraction",
+    );
+    assert!(matches!(
+        initial_bearing_spherical_deg(new_york(), new_york()),
+        Err(GeoError::InvalidValue { .. })
+    ));
+}
+
+#[test]
 fn geodesic_exports_reject_mixed_datums_and_bad_input() {
     let gcj = coordinate_new(39.9, 116.4, Crs::Gcj02).unwrap();
     assert!(crs_mismatch(haversine_distance_m(new_york(), gcj)));
