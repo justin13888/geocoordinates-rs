@@ -156,6 +156,8 @@ pub fn geocoordinates::grids::Mgrs::to_coordinate(&self) -> geocoordinates::Appr
 pub fn geocoordinates::grids::Mgrs::try_from_coordinate(geocoordinates::Coordinate, geocoordinates::grids::MgrsPrecision) -> geocoordinates::Result<Self>
 impl geocoordinates::grids::Mgrs
 pub fn geocoordinates::grids::Mgrs::parse(&str) -> geocoordinates::Result<Self>
+impl geocoordinates::grids::Mgrs
+pub fn geocoordinates::grids::Mgrs::south_west(&self) -> geocoordinates::Coordinate
 impl core::clone::Clone for geocoordinates::grids::Mgrs
 pub fn geocoordinates::grids::Mgrs::clone(&self) -> Self
 impl core::cmp::Eq for geocoordinates::grids::Mgrs

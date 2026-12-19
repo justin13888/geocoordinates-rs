@@ -12501,6 +12501,23 @@ public func mgrsPrecisionMeters(precision: MgrsPrecision) -> UInt32  {
 })
 }
 /**
+ * The south-west corner of the square an MGRS string names: the grid position
+ * its digits spell, in geodetic WGS-84 (within about 10 nm). South and west
+ * are the grid's, so the square is no latitude / longitude box. The corner is
+ * the nominal square's even where the grid-zone designator truncates it, and
+ * encoding it may name a neighboring square, as it lies on their shared edge.
+ *
+ * # Errors
+ * `GeoError::InvalidGridRef` when the string is not a valid MGRS reference.
+ */
+public func mgrsSouthWest(mgrs: String)throws  -> Coordinate  {
+    return try  FfiConverterTypeCoordinate_lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
+    uniffi_geocoordinates_ffi_fn_func_mgrs_south_west(
+        FfiConverterString.lower(mgrs),$0
+    )
+})
+}
+/**
  * Decode an MGRS string to the center of its square. The error bound is the
  * square's half diagonal in ground meters, `side / √2 / k_min` (`k_min` is
  * 0.9996 for UTM, 0.994 for UPS), which covers every point of the square.
@@ -13982,6 +13999,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_geocoordinates_ffi_checksum_func_mgrs_precision_meters() != 48624) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_geocoordinates_ffi_checksum_func_mgrs_south_west() != 42527) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_geocoordinates_ffi_checksum_func_mgrs_to_coordinate() != 28651) {
