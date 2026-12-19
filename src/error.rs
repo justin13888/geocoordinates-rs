@@ -241,7 +241,7 @@ pub enum Error {
     /// |---|---|
     /// | `"MGRS"` | [`Mgrs`](crate::grids::Mgrs) |
     /// | `"geohash"` | [`Geohash`](crate::grids::Geohash) |
-    /// | `"Plus Code"` | [`PlusCode`](crate::grids::PlusCode) |
+    /// | `"Plus Code"` | [`PlusCode`](crate::grids::PlusCode), [`ShortPlusCode`](crate::grids::ShortPlusCode) |
     /// | `"Maidenhead"` | [`Maidenhead`](crate::grids::Maidenhead) |
     /// | `"quadkey"` | `map::Tile::from_quadkey` (`map` feature) |
     ///

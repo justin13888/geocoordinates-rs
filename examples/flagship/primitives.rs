@@ -17,7 +17,7 @@ use geocoordinates::format::{
 };
 use geocoordinates::geodesy::{Aer, DatumTransform, Ecef, Ellipsoid, Enu, Helmert, Ned};
 use geocoordinates::grids::{
-    Geohash, Maidenhead, Mgrs, MgrsPrecision, PlusCode, Ups, Utm, UtmHemisphere,
+    Geohash, Maidenhead, Mgrs, MgrsPrecision, PlusCode, ShortPlusCode, Ups, Utm, UtmHemisphere,
 };
 use geocoordinates::parse::{GridKind, ParseOptions};
 use geocoordinates::{Approx, Coordinate, Crs, Height, Length, LengthUnit, ParseErrorKind};
@@ -70,6 +70,7 @@ fn all_public_value_types_are_serde() {
     assert_serde::<Helmert>();
     assert_serde::<DatumTransform>();
     assert_serde::<PlusCode>();
+    assert_serde::<ShortPlusCode>();
     assert_serde::<Geohash>();
     assert_serde::<Maidenhead>();
     assert_serde::<Mgrs>();

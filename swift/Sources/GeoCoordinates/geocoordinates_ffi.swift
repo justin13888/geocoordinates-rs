@@ -12612,6 +12612,56 @@ public func plusCodeEncode(coord: Coordinate, length: UInt8)throws  -> String  {
 })
 }
 /**
+ * The shortest form of a full Plus Code that still recovers to it from near
+ * `reference`, e.g. `9G8F+6W`, or nothing when `reference` is 0.3° or more from
+ * the cell's center in latitude or longitude or the code is padded.
+ *
+ * # Errors
+ * Returns [`GeoError::InvalidGridRef`] for a malformed or short code,
+ * [`GeoError::CrsMismatch`] for a non-WGS-84 `reference`, and
+ * [`GeoError::OutOfRange`] / [`GeoError::InvalidValue`] (field `height`) for an
+ * invalid coordinate record.
+ */
+public func plusCodeShorten(code: String, reference: Coordinate)throws  -> String?  {
+    return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
+    uniffi_geocoordinates_ffi_fn_func_plus_code_shorten(
+        FfiConverterString.lower(code),
+        FfiConverterTypeCoordinate_lower(reference),$0
+    )
+})
+}
+/**
+ * Validate a short Plus Code and return its canonical (trimmed, uppercase)
+ * form: the FFI form of `ShortPlusCode::parse` and `Display`.
+ *
+ * # Errors
+ * Returns [`GeoError::InvalidGridRef`] for a malformed or full code.
+ */
+public func shortPlusCodeCanonicalize(code: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
+    uniffi_geocoordinates_ffi_fn_func_short_plus_code_canonicalize(
+        FfiConverterString.lower(code),$0
+    )
+})
+}
+/**
+ * The full Plus Code nearest `reference` that ends in the short code `code`.
+ *
+ * # Errors
+ * Returns [`GeoError::InvalidGridRef`] for a malformed or full code,
+ * [`GeoError::CrsMismatch`] for a non-WGS-84 `reference`, and
+ * [`GeoError::OutOfRange`] / [`GeoError::InvalidValue`] (field `height`) for an
+ * invalid coordinate record.
+ */
+public func shortPlusCodeRecoverNearest(code: String, reference: Coordinate)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
+    uniffi_geocoordinates_ffi_fn_func_short_plus_code_recover_nearest(
+        FfiConverterString.lower(code),
+        FfiConverterTypeCoordinate_lower(reference),$0
+    )
+})
+}
+/**
  * Geodetic → UPS. Errors outside the polar regions (use UTM there).
  *
  * # Errors
@@ -14048,6 +14098,15 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_geocoordinates_ffi_checksum_func_plus_code_encode() != 11062) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_geocoordinates_ffi_checksum_func_plus_code_shorten() != 40507) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_geocoordinates_ffi_checksum_func_short_plus_code_canonicalize() != 14206) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_geocoordinates_ffi_checksum_func_short_plus_code_recover_nearest() != 23010) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_geocoordinates_ffi_checksum_func_ups_from_coordinate() != 46497) {

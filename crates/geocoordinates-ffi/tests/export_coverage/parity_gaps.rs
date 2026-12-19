@@ -32,6 +32,7 @@ pub const RENAMED: &[(&str, &str)] = &[
     ("Maidenhead::parse", "maidenhead_canonicalize"),
     ("Mgrs::parse", "mgrs_canonicalize"),
     ("PlusCode::parse", "plus_code_canonicalize"),
+    ("ShortPlusCode::parse", "short_plus_code_canonicalize"),
     ("Height::length", "height_meters"),
     ("MAX_LATITUDE", "web_mercator_max_latitude_deg"),
     ("MAX_TILE_ZOOM", "tile_max_zoom"),
@@ -72,6 +73,7 @@ pub const ALLOWED: &[&str] = &[
     "Maidenhead::as_str",
     "Mgrs::as_str",
     "PlusCode::as_str",
+    "ShortPlusCode::as_str",
     "S2CellId::as_u64",
     // Deliberate: `ExclusionZone` is a data enum, so its variant is the getter.
     "ExclusionZone::bounds",

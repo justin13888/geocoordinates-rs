@@ -167,8 +167,9 @@ Every export follows one scheme, so a name reads the same in every language
   the same way, and the `ExifGps` / `XmpGps` inputs hold no invariant: they are
   checked as they are read.
 - **`<grid>_canonicalize` for grid codes.** `plus_code_canonicalize`,
-  `geohash_canonicalize`, `maidenhead_canonicalize`, `mgrs_canonicalize` and
-  `quadkey_canonicalize` validate a code and return its canonical form.
+  `short_plus_code_canonicalize`, `geohash_canonicalize`,
+  `maidenhead_canonicalize`, `mgrs_canonicalize` and `quadkey_canonicalize`
+  validate a code and return its canonical form.
 - **Errors.** Every function that can fail throws the one `GeoError` type and
   documents which variants it raises under `# Errors`.
 - **Exactness survives the boundary.** Approximate inverses keep their

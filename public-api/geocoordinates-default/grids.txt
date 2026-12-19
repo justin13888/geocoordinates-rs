@@ -198,6 +198,8 @@ pub fn geocoordinates::grids::PlusCode::decode(&self) -> geocoordinates::Approx<
 pub fn geocoordinates::grids::PlusCode::encode(geocoordinates::Coordinate, u8) -> geocoordinates::Result<Self>
 impl geocoordinates::grids::PlusCode
 pub fn geocoordinates::grids::PlusCode::parse(&str) -> geocoordinates::Result<Self>
+impl geocoordinates::grids::PlusCode
+pub fn geocoordinates::grids::PlusCode::shorten(&self, geocoordinates::Coordinate) -> geocoordinates::Result<core::option::Option<geocoordinates::grids::ShortPlusCode>>
 impl core::clone::Clone for geocoordinates::grids::PlusCode
 pub fn geocoordinates::grids::PlusCode::clone(&self) -> Self
 impl core::cmp::Eq for geocoordinates::grids::PlusCode
@@ -230,6 +232,43 @@ impl core::marker::Unpin for geocoordinates::grids::PlusCode
 impl core::marker::UnsafeUnpin for geocoordinates::grids::PlusCode
 impl core::panic::unwind_safe::RefUnwindSafe for geocoordinates::grids::PlusCode
 impl core::panic::unwind_safe::UnwindSafe for geocoordinates::grids::PlusCode
+pub struct geocoordinates::grids::ShortPlusCode(_)
+impl geocoordinates::grids::ShortPlusCode
+pub fn geocoordinates::grids::ShortPlusCode::as_str(&self) -> &str
+pub fn geocoordinates::grids::ShortPlusCode::parse(&str) -> geocoordinates::Result<Self>
+pub fn geocoordinates::grids::ShortPlusCode::recover_nearest(&self, geocoordinates::Coordinate) -> geocoordinates::Result<geocoordinates::grids::PlusCode>
+impl core::clone::Clone for geocoordinates::grids::ShortPlusCode
+pub fn geocoordinates::grids::ShortPlusCode::clone(&self) -> Self
+impl core::cmp::Eq for geocoordinates::grids::ShortPlusCode
+impl core::cmp::PartialEq for geocoordinates::grids::ShortPlusCode
+pub fn geocoordinates::grids::ShortPlusCode::eq(&self, &Self) -> bool
+impl core::convert::AsRef<str> for geocoordinates::grids::ShortPlusCode
+pub fn geocoordinates::grids::ShortPlusCode::as_ref(&self) -> &str
+impl core::convert::From<geocoordinates::grids::ShortPlusCode> for alloc::string::String
+pub fn alloc::string::String::from(geocoordinates::grids::ShortPlusCode) -> alloc::string::String
+impl core::convert::TryFrom<&str> for geocoordinates::grids::ShortPlusCode
+pub type geocoordinates::grids::ShortPlusCode::Error = geocoordinates::Error
+pub fn geocoordinates::grids::ShortPlusCode::try_from(&str) -> geocoordinates::Result<Self>
+impl core::convert::TryFrom<alloc::string::String> for geocoordinates::grids::ShortPlusCode
+pub type geocoordinates::grids::ShortPlusCode::Error = geocoordinates::Error
+pub fn geocoordinates::grids::ShortPlusCode::try_from(alloc::string::String) -> geocoordinates::Result<Self>
+impl core::fmt::Debug for geocoordinates::grids::ShortPlusCode
+pub fn geocoordinates::grids::ShortPlusCode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for geocoordinates::grids::ShortPlusCode
+pub fn geocoordinates::grids::ShortPlusCode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for geocoordinates::grids::ShortPlusCode
+pub fn geocoordinates::grids::ShortPlusCode::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for geocoordinates::grids::ShortPlusCode
+impl core::str::traits::FromStr for geocoordinates::grids::ShortPlusCode
+pub type geocoordinates::grids::ShortPlusCode::Err = geocoordinates::Error
+pub fn geocoordinates::grids::ShortPlusCode::from_str(&str) -> geocoordinates::Result<Self>
+impl core::marker::Freeze for geocoordinates::grids::ShortPlusCode
+impl core::marker::Send for geocoordinates::grids::ShortPlusCode
+impl core::marker::Sync for geocoordinates::grids::ShortPlusCode
+impl core::marker::Unpin for geocoordinates::grids::ShortPlusCode
+impl core::marker::UnsafeUnpin for geocoordinates::grids::ShortPlusCode
+impl core::panic::unwind_safe::RefUnwindSafe for geocoordinates::grids::ShortPlusCode
+impl core::panic::unwind_safe::UnwindSafe for geocoordinates::grids::ShortPlusCode
 pub struct geocoordinates::grids::Ups
 impl geocoordinates::grids::Ups
 pub fn geocoordinates::grids::Ups::easting_m(self) -> f64

@@ -1,4 +1,4 @@
-//! Open Location Code / Plus Codes (full codes only).
+//! Open Location Code / Plus Codes: the full codes.
 
 use super::Cell;
 use crate::approx::Approx;
@@ -9,13 +9,15 @@ use crate::grids::require_wgs84;
 
 /// A validated **full** Open Location Code / Plus Code, e.g. `87G7X2VV+2V`.
 ///
-/// Google Maps' shareable grid representation. Only **full** codes are
-/// supported (short codes need a reference location to recover). The
-/// canonical form is uppercase. It is valid by construction: obtain one from
-/// [`PlusCode::encode`] or the validating [`PlusCode::parse`] (or its sugar `TryFrom<&str>` / `TryFrom<String>` /
-/// [`FromStr`](core::str::FromStr)); [`Display`](core::fmt::Display) writes the
-/// canonical string back. Under the `serde` feature it (de)serializes as that
-/// bare string, and deserialization validates the same way.
+/// Google Maps' shareable grid representation. This type holds **full** codes
+/// only; a short code, which needs a reference location, is a
+/// [`ShortPlusCode`](super::ShortPlusCode), and [`PlusCode::shorten`] makes one.
+/// The canonical form is uppercase. It is valid by construction: obtain one from
+/// [`PlusCode::encode`] or the validating [`PlusCode::parse`] (or its sugar
+/// `TryFrom<&str>` / `TryFrom<String>` / [`FromStr`](core::str::FromStr));
+/// [`Display`](core::fmt::Display) writes the canonical string back. Under the
+/// `serde` feature it (de)serializes as that bare string, and deserialization
+/// validates the same way.
 ///
 /// ```
 /// use geocoordinates::grids::PlusCode;
@@ -34,10 +36,10 @@ use crate::grids::require_wgs84;
 pub struct PlusCode(pub(super) String);
 
 // --- Open Location Code constants (Google's reference values) ---
-const ALPHABET: &[u8; 20] = b"23456789CFGHJMPQRVWX";
-const SEPARATOR: char = '+';
-const SEPARATOR_POSITION: usize = 8;
-const PADDING: char = '0';
+pub(super) const ALPHABET: &[u8; 20] = b"23456789CFGHJMPQRVWX";
+pub(super) const SEPARATOR: char = '+';
+pub(super) const SEPARATOR_POSITION: usize = 8;
+pub(super) const PADDING: char = '0';
 const PAIR_CODE_LENGTH: usize = 10;
 const GRID_CODE_LENGTH: usize = 5;
 const MAX_DIGIT_COUNT: usize = 15;
@@ -45,13 +47,13 @@ const ENCODING_BASE: i64 = 20;
 const GRID_ROWS: i64 = 5;
 const GRID_COLUMNS: i64 = 4;
 /// Integer units per degree of latitude at full precision (`8000 * 5^5`).
-const FINAL_LAT_PRECISION: i64 = 25_000_000;
+pub(super) const FINAL_LAT_PRECISION: i64 = 25_000_000;
 /// Integer units per degree of longitude at full precision (`8000 * 4^5`).
-const FINAL_LON_PRECISION: i64 = 8_192_000;
+pub(super) const FINAL_LON_PRECISION: i64 = 8_192_000;
 /// Full-precision latitude units spanning the globe (`180 * 25e6`).
-const LAT_UNITS: i64 = 2 * 90 * FINAL_LAT_PRECISION;
+pub(super) const LAT_UNITS: i64 = 2 * 90 * FINAL_LAT_PRECISION;
 /// Full-precision longitude units spanning the globe (`360 * 8_192_000`).
-const LON_UNITS: i64 = 2 * 180 * FINAL_LON_PRECISION;
+pub(super) const LON_UNITS: i64 = 2 * 180 * FINAL_LON_PRECISION;
 
 impl PlusCode {
     /// Encode a WGS-84 coordinate at the given code length (exact: the
@@ -156,7 +158,7 @@ impl PlusCode {
     /// The cell's edges: sums of the digits' place values in units of a
     /// 15-digit cell, exact until the one division each edge takes. Digits past
     /// the 15th are ignored.
-    fn cell(&self) -> Cell {
+    pub(super) fn cell(&self) -> Cell {
         let (mut south, mut west) = (-LAT_UNITS / 2, -LON_UNITS / 2);
         // Twenty times the first pair's 20°, so that every pair divides by 20.
         let (mut height, mut width) = (400 * FINAL_LAT_PRECISION, 400 * FINAL_LON_PRECISION);
@@ -242,7 +244,7 @@ impl PlusCode {
 /// number its author wrote. `⌊degrees × per_degree⌋` in `f64` instead puts
 /// 129.7°, which starts an 8-digit cell, in the cell to its west: `129.7_f64` is
 /// a hair under 129.7, and the product comes out as 1 062 502 399.999 999 9.
-fn floor_units(degrees: f64, per_degree: i64) -> i64 {
+pub(super) fn floor_units(degrees: f64, per_degree: i64) -> i64 {
     // `Display` writes that decimal in full, with no exponent.
     let text = degrees.abs().to_string();
     let (whole, fraction) = text.split_once('.').unwrap_or((&text, ""));
@@ -268,7 +270,7 @@ fn floor_units(degrees: f64, per_degree: i64) -> i64 {
 
 /// The 15 digits of a full-precision cell, from its indices north of −90° and
 /// east of −180°.
-fn digits_of(mut lat_val: i64, mut lon_val: i64) -> [u8; MAX_DIGIT_COUNT] {
+pub(super) fn digits_of(mut lat_val: i64, mut lon_val: i64) -> [u8; MAX_DIGIT_COUNT] {
     // Least significant first.
     let mut digits = [0u8; MAX_DIGIT_COUNT];
     for i in 0..GRID_CODE_LENGTH {
@@ -287,7 +289,7 @@ fn digits_of(mut lat_val: i64, mut lon_val: i64) -> [u8; MAX_DIGIT_COUNT] {
 }
 
 /// Insert the separator after position 8 and trim/pad the 15 digits to `length`.
-fn assemble(digits: [u8; MAX_DIGIT_COUNT], length: usize) -> String {
+pub(super) fn assemble(digits: [u8; MAX_DIGIT_COUNT], length: usize) -> String {
     let mut full = String::with_capacity(MAX_DIGIT_COUNT + 1);
     for (i, &d) in digits.iter().enumerate() {
         if i == SEPARATOR_POSITION {
