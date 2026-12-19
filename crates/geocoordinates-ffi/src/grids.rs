@@ -6,6 +6,9 @@ use geocoordinates as gc;
 use crate::core::approx_coordinate;
 use crate::{ApproxCoordinate, Coordinate, GeoError};
 
+mod extended_utm; // UTM on the grid of a chosen zone
+pub use extended_utm::*;
+
 // --- Grid systems (Plus Code, geohash, Maidenhead) ---
 
 /// Encode a WGS-84 coordinate to a full Open Location Code of `length`

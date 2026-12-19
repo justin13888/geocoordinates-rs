@@ -2,7 +2,8 @@
 //!
 //! Currently: the encoded **Plus Codes** ([`PlusCode`]), **Geohash**
 //! ([`Geohash`]), and **Maidenhead** ([`Maidenhead`]) locators, and the
-//! **UTM/UPS** projections ([`Utm`], [`Ups`]) with their **MGRS** indexing
+//! **UTM/UPS** projections ([`Utm`], [`Ups`], and [`ExtendedUtm`] in a zone the
+//! caller chooses) with their **MGRS** indexing
 //! ([`Mgrs`]). Every item is reached flat at `grids::NAME`.
 //!
 //! Encoding a point into a cell is exact, but **decoding** yields a cell with
@@ -45,7 +46,7 @@ mod utm; // transverse Mercator / polar stereographic
 pub(crate) use encoded::GEOHASH_MAX_LENGTH;
 pub use encoded::{Geohash, Maidenhead, PlusCode};
 pub use mgrs::{Mgrs, MgrsPrecision};
-pub use utm::{Ups, Utm, UtmHemisphere};
+pub use utm::{ExtendedUtm, Ups, Utm, UtmHemisphere};
 
 use crate::coord::{Coordinate, Crs};
 use crate::error::{Error, Result};

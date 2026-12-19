@@ -564,6 +564,10 @@ try:
 except gc.GeoError.InvalidValue as e:
     assert e.field == "easting"
 assert gc.utm_zone_for(wgs84_coord(60.0, 5.0)) == 32  # Norway exception
+x = gc.extended_utm_from_coordinate(wgs84_coord(48.0, 15.0), 32)  # zone 33, on zone 32's grid
+assert x.zone == 32 and approx(x.easting_m, 947_487.189_8, 1e-3), x
+gc.extended_utm_validate(x)
+assert approx(gc.extended_utm_to_coordinate(x).lon, 15.0, 1e-9)
 assert gc.utm_central_meridian_deg(18) == -75.0
 try:
     gc.utm_central_meridian_deg(0)

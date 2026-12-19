@@ -30,7 +30,9 @@ use geocoordinates::geodesy::{
     intersection_spherical, midpoint, midpoint_spherical, rhumb_bearing, rhumb_destination,
     rhumb_distance,
 };
-use geocoordinates::grids::{Geohash, Maidenhead, Mgrs, MgrsPrecision, PlusCode, Ups, Utm};
+use geocoordinates::grids::{
+    ExtendedUtm, Geohash, Maidenhead, Mgrs, MgrsPrecision, PlusCode, Ups, Utm,
+};
 use geocoordinates::parse::parse_coordinate;
 use geocoordinates::{Coordinate, Crs, Length};
 
@@ -181,6 +183,12 @@ fn grids(points: &[Coordinate]) -> Transcript {
         t.record(&format!("{i} utm"), &utm);
         if let Ok(utm) = utm {
             t.record(&format!("{i} utm back"), utm.to_coordinate());
+            // On the next zone's grid.
+            let extended = ExtendedUtm::try_from_coordinate(c, utm.zone() % 60 + 1);
+            t.record(&format!("{i} extended utm"), &extended);
+            if let Ok(extended) = extended {
+                t.record(&format!("{i} extended utm back"), extended.to_coordinate());
+            }
         }
         let ups = Ups::try_from_coordinate(c);
         t.record(&format!("{i} ups"), &ups);

@@ -2,10 +2,12 @@
 package io.github.justin13888.geocoordinates
 
 import uniffi.geocoordinates_ffi.Coordinate
+import uniffi.geocoordinates_ffi.ExtendedUtm
 import uniffi.geocoordinates_ffi.GeoException
 import uniffi.geocoordinates_ffi.MgrsPrecision
 import uniffi.geocoordinates_ffi.Utm
 import uniffi.geocoordinates_ffi.UtmHemisphere
+import uniffi.geocoordinates_ffi.extendedUtmFromCoordinate as ffiExtendedUtmFromCoordinate
 import uniffi.geocoordinates_ffi.geohashEncode as ffiGeohashEncode
 import uniffi.geocoordinates_ffi.maidenheadEncode as ffiMaidenheadEncode
 import uniffi.geocoordinates_ffi.mgrsPrecisionMeters as ffiMgrsPrecisionMeters
@@ -13,7 +15,7 @@ import uniffi.geocoordinates_ffi.plusCodeEncode as ffiPlusCodeEncode
 import uniffi.geocoordinates_ffi.utmCentralMeridianDeg as ffiUtmCentralMeridianDeg
 import uniffi.geocoordinates_ffi.utmZoneFor as ffiUtmZoneFor
 
-/** Java access to the Plus Code, geohash, Maidenhead, UTM and MGRS exports and [Utm]. */
+/** Java access to the Plus Code, geohash, Maidenhead, UTM and MGRS exports, [Utm] and [ExtendedUtm]. */
 object Grids {
     /** `plus_code_encode`. */
     @JvmStatic
@@ -52,4 +54,19 @@ object Grids {
     /** [Utm.zone]. */
     @JvmStatic
     fun utmZone(utm: Utm): Int = utm.zone.toInt()
+
+    /** `extended_utm_from_coordinate`. */
+    @JvmStatic
+    @Throws(GeoException::class)
+    fun extendedUtmFromCoordinate(coord: Coordinate, zone: Int): ExtendedUtm =
+        ffiExtendedUtmFromCoordinate(coord, toUByteArg(zone, "zone"))
+
+    /** An [ExtendedUtm] record (unchecked, like the record; see `extendedUtmValidate`). */
+    @JvmStatic
+    fun extendedUtm(zone: Int, hemisphere: UtmHemisphere, eastingM: Double, northingM: Double): ExtendedUtm =
+        ExtendedUtm(toUByteArg(zone, "zone"), hemisphere, eastingM, northingM)
+
+    /** [ExtendedUtm.zone]. */
+    @JvmStatic
+    fun extendedUtmZone(utm: ExtendedUtm): Int = utm.zone.toInt()
 }

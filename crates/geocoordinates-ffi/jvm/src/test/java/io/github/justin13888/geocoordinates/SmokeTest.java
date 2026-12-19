@@ -78,6 +78,7 @@ import uniffi.geocoordinates_ffi.Ecef;
 import uniffi.geocoordinates_ffi.ExifDms;
 import uniffi.geocoordinates_ffi.ExifGps;
 import uniffi.geocoordinates_ffi.ExifRational;
+import uniffi.geocoordinates_ffi.ExtendedUtm;
 import uniffi.geocoordinates_ffi.Fix;
 import uniffi.geocoordinates_ffi.FormatOptions;
 import uniffi.geocoordinates_ffi.Gcj02;
@@ -390,6 +391,15 @@ class SmokeTest {
         assertEquals(-75.0, Grids.utmCentralMeridianDeg(18), 0.0);
         assertEquals(
                 utm, Grids.utm(18, utm.getHemisphere(), utm.getEastingM(), utm.getNorthingM()));
+        ExtendedUtm extended = Grids.extendedUtmFromCoordinate(nyc, 17);
+        assertEquals(17, Grids.extendedUtmZone(extended));
+        assertEquals(
+                extended,
+                Grids.extendedUtm(
+                        17,
+                        extended.getHemisphere(),
+                        extended.getEastingM(),
+                        extended.getNorthingM()));
 
         assertEquals(
                 40.7128, dmsToDegrees(Angles.dms(40, 42, 46.08, Hemisphere.NORTH)), 1e-9);

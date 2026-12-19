@@ -3694,6 +3694,105 @@ public func FfiConverterTypeExifTime_lower(_ value: ExifTime) -> RustBuffer {
 
 
 /**
+ * A UTM position in a zone the caller chose, which may lie outside that zone
+ * — mirror of [`gc::grids::ExtendedUtm`]. Use it to keep points either side
+ * of a zone boundary on one grid, and `Utm` for a position others will read.
+ *
+ * A record crosses the boundary unvalidated; every export that accepts one
+ * validates it as [`gc::grids::ExtendedUtm::new`] does: zone `1..=60`, and an
+ * easting and northing that decode inside the UTM band, at most 30° of
+ * longitude from the zone's central meridian. Call [`extended_utm_validate`]
+ * to check a hand-built record up front.
+ */
+public struct ExtendedUtm: Equatable, Hashable {
+    /**
+     * The zone whose grid this is, 1–60.
+     */
+    public var zone: UInt8
+    /**
+     * Hemisphere band.
+     */
+    public var hemisphere: UtmHemisphere
+    /**
+     * Easting in meters (false-easting applied); negative far west of the
+     * zone.
+     */
+    public var eastingM: Double
+    /**
+     * Northing in meters.
+     */
+    public var northingM: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The zone whose grid this is, 1–60.
+         */zone: UInt8, 
+        /**
+         * Hemisphere band.
+         */hemisphere: UtmHemisphere, 
+        /**
+         * Easting in meters (false-easting applied); negative far west of the
+         * zone.
+         */eastingM: Double, 
+        /**
+         * Northing in meters.
+         */northingM: Double) {
+        self.zone = zone
+        self.hemisphere = hemisphere
+        self.eastingM = eastingM
+        self.northingM = northingM
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ExtendedUtm: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeExtendedUtm: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ExtendedUtm {
+        return
+            try ExtendedUtm(
+                zone: FfiConverterUInt8.read(from: &buf), 
+                hemisphere: FfiConverterTypeUtmHemisphere.read(from: &buf), 
+                eastingM: FfiConverterDouble.read(from: &buf), 
+                northingM: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ExtendedUtm, into buf: inout [UInt8]) {
+        FfiConverterUInt8.write(value.zone, into: &buf)
+        FfiConverterTypeUtmHemisphere.write(value.hemisphere, into: &buf)
+        FfiConverterDouble.write(value.eastingM, into: &buf)
+        FfiConverterDouble.write(value.northingM, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeExtendedUtm_lift(_ buf: RustBuffer) throws -> ExtendedUtm {
+    return try FfiConverterTypeExtendedUtm.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeExtendedUtm_lower(_ value: ExtendedUtm) -> RustBuffer {
+    return FfiConverterTypeExtendedUtm.lower(value)
+}
+
+
+/**
  * A coordinate plus all known observation metadata — mirror of [`gc::fix::Fix`].
  *
  * `timestamp` crosses natively via UniFFI's builtin `Timestamp`.
@@ -12592,6 +12691,53 @@ public func utmZoneFor(coord: Coordinate)throws  -> UInt8  {
 })
 }
 /**
+ * Geodetic → UTM on the grid of `zone`, whichever zone `coord` belongs to.
+ *
+ * # Errors
+ * `GeoError::OutsideDomain` (operation `"UTM"`) outside the 80°S–84°N band or
+ * more than 30° of longitude from the zone's central meridian;
+ * `GeoError::InvalidValue` (field `zone`) for a zone outside `1..=60`;
+ * `GeoError::CrsMismatch` for a non-WGS-84 coordinate; `GeoError::OutOfRange` /
+ * `GeoError::InvalidValue` (field `height`) for an invalid coordinate record.
+ */
+public func extendedUtmFromCoordinate(coord: Coordinate, zone: UInt8)throws  -> ExtendedUtm  {
+    return try  FfiConverterTypeExtendedUtm_lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
+    uniffi_geocoordinates_ffi_fn_func_extended_utm_from_coordinate(
+        FfiConverterTypeCoordinate_lower(coord),
+        FfiConverterUInt8.lower(zone),$0
+    )
+})
+}
+/**
+ * UTM on a chosen zone's grid → geodetic WGS-84 coordinate (within about
+ * 10 nm, which is `f64` round-off), the longitude wrapped into `[-180, 180)`.
+ *
+ * # Errors
+ * `GeoError::InvalidValue` naming the field (`zone`, `easting`, or
+ * `northing`) when the record is outside the domain, as `ExtendedUtm::new`
+ * defines it.
+ */
+public func extendedUtmToCoordinate(utm: ExtendedUtm)throws  -> Coordinate  {
+    return try  FfiConverterTypeCoordinate_lift(try rustCallWithError(FfiConverterTypeGeoError_lift) {
+    uniffi_geocoordinates_ffi_fn_func_extended_utm_to_coordinate(
+        FfiConverterTypeExtendedUtm_lower(utm),$0
+    )
+})
+}
+/**
+ * Validate a (possibly hand-built) record as `ExtendedUtm::new` does.
+ *
+ * # Errors
+ * `GeoError::InvalidValue` naming the field (`zone`, `easting`, or
+ * `northing`) when the record is outside the domain.
+ */
+public func extendedUtmValidate(utm: ExtendedUtm)throws   {try rustCallWithError(FfiConverterTypeGeoError_lift) {
+    uniffi_geocoordinates_ffi_fn_func_extended_utm_validate(
+        FfiConverterTypeExtendedUtm_lower(utm),$0
+    )
+}
+}
+/**
  * Parse positions from a GeoJSON document (lon-lat order) — one [`Fix`] per
  * position (a line of *n* vertices yields *n* fixes), altitude ellipsoidal.
  * A document with no positions yields an empty list.
@@ -13872,6 +14018,15 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_geocoordinates_ffi_checksum_func_utm_zone_for() != 40854) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_geocoordinates_ffi_checksum_func_extended_utm_from_coordinate() != 48425) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_geocoordinates_ffi_checksum_func_extended_utm_to_coordinate() != 33090) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_geocoordinates_ffi_checksum_func_extended_utm_validate() != 39158) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_geocoordinates_ffi_checksum_func_parse_geojson() != 46184) {
