@@ -1,0 +1,34 @@
+# vibe-check configuration: a side-by-side trial of vibe-check v0.2.0-rc.1.
+# It mirrors what .github/workflows/ci.yml checks today; nothing here replaces
+# that workflow yet. Every key is documented by `vibe-check schema`.
+version = 1
+
+# The FFI bindings' Python (maturin) and TypeScript/WASM (npm + wasm-pack)
+# packages are built and tested by ffi.yml from generated sources; vibe-check
+# cannot generate those bindings first, so they are not checked here.
+ignore = ["js", "python"]
+# A standalone benchmark-comparison workspace, outside the root workspace and
+# not built by any CI job.
+ignore-paths = ["benches/compare-backends"]
+
+[rust]
+fmt = true          # ci.yml `fmt`: cargo fmt --check
+clippy = true       # ci.yml `clippy`: --all-targets --all-features -D warnings
+test = "cargo"      # ci.yml `test`: cargo test --all-features
+features = "all"
+docs = true         # ci.yml `doc`: RUSTDOCFLAGS=-D warnings
+deny = false        # no cargo-deny in CI and no deny.toml
+advisories = false  # no advisory scan in CI
+msrv = false        # gap: ci.yml `msrv` tests the root crate only; vibe-check runs --workspace and the FFI crate declares no rust-version
+semver = false      # not in CI
+powerset = false    # ci.yml `features` runs --each-feature, not the powerset
+unused-deps = false # not in CI
+coverage = 98       # ci.yml `coverage`: floor from .coverage-baseline
+
+[repo]
+commits = "conventional" # ci.yml `commits`: convco on the PR range
+actions = []             # no workflow linting in CI
+shell = []               # no shell linting in CI
+toml = "none"            # no TOML formatting check in CI
+typos = false            # no spell check in CI
+deps = "none"            # no dependency vulnerability scan in CI
