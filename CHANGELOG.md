@@ -8,6 +8,12 @@ Versions are `0.x`; each minor may make breaking changes until `1.0`. See
 [STABILIZATION.md](STABILIZATION.md) for the stabilization ledger and the road to
 the 1.0 API freeze.
 
+## [0.16.0](https://github.com/justin13888/geocoordinates-rs/compare/v0.15.1...v0.16.0) - 2026-12-26
+
+### Fixed
+
+- [**breaking**] read GPSAltitudeRef by the file's ExifVersion ([#395](https://github.com/justin13888/geocoordinates-rs/pull/395))
+
 ## [0.15.1](https://github.com/justin13888/geocoordinates-rs/compare/v0.15.0...v0.15.1) - 2026-12-19
 
 ### Added
