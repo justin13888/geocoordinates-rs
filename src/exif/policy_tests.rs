@@ -16,7 +16,7 @@ const DROP: ExifOptions = ExifOptions::new().with_invalid_auxiliary(AuxiliaryTag
 /// position field.
 fn auxiliary_tag(field: &str) -> Option<(&'static str, AuxiliaryTag)> {
     Some(match field {
-        "altitude" | "altitude_ref" => ("GPSAltitude", AuxiliaryTag::Altitude),
+        "altitude" | "altitude_ref" | "exif_version" => ("GPSAltitude", AuxiliaryTag::Altitude),
         "h_positioning_error" => ("GPSHPositioningError", AuxiliaryTag::HPositioningError),
         "dop" => ("GPSDOP", AuxiliaryTag::Dop),
         "time_stamp" => ("GPSTimeStamp", AuxiliaryTag::TimeStamp),
@@ -32,6 +32,10 @@ fn reason_of(error: &Error) -> DropReason {
     match error {
         Error::Parse {
             kind: ParseErrorKind::Syntax,
+            ..
+        }
+        | Error::InvalidValue {
+            field: "exif_version",
             ..
         } => DropReason::Unreadable,
         Error::InvalidValue { field, .. } if field.ends_with("_ref") => DropReason::UnknownRef,
@@ -57,7 +61,7 @@ fn assert_dropped(
     let coord = capture.fix.coord;
     assert_eq!((coord.lat(), coord.lon()), (10.0, 20.0), "{field}");
     let absent = match field {
-        "altitude" | "altitude_ref" => coord.height().is_none(),
+        "altitude" | "altitude_ref" | "exif_version" => coord.height().is_none(),
         "h_positioning_error" => capture.fix.accuracy.is_none(),
         "dop" => capture.dop.is_none(),
         "time_stamp" => capture.fix.timestamp.is_none(),
@@ -498,6 +502,11 @@ fn letter() -> impl Strategy<Value = Option<String>> {
     ])
 }
 
+/// An `ExifVersion`: a real one, or any text.
+fn version() -> impl Strategy<Value = Option<String>> {
+    proptest::option::of(prop_oneof!["0[23][0-9]{2}", "\\PC{0,6}"])
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(1024))]
 
@@ -525,6 +534,7 @@ proptest! {
             proptest::option::of(rational()),
             letter(),
         ),
+        version in version(),
     ) {
         let gps = ExifGps {
             latitude: position.0,
@@ -544,6 +554,7 @@ proptest! {
             speed_ref: motion.3,
             track: motion.4,
             track_ref: motion.5,
+            exif_version: version,
         };
         assert_typed(ALL_OPTIONS.map(|o| CaptureGeo::from_exif_with(&gps, o)), &gps);
     }
@@ -566,6 +577,7 @@ proptest! {
             "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]{1,3})?)?(Z|[+-][0-9]{2}:[0-9]{2})?|\\PC{0,24}"
         ),
         letters in (letter(), letter(), letter(), letter()),
+        version in version(),
     ) {
         let gps = XmpGps {
             latitude: position.0,
@@ -582,6 +594,7 @@ proptest! {
             speed_ref: letters.2,
             track: values[6].clone(),
             track_ref: letters.3,
+            exif_version: version,
         };
         assert_typed(ALL_OPTIONS.map(|o| CaptureGeo::from_xmp_with(&gps, o)), &gps);
     }

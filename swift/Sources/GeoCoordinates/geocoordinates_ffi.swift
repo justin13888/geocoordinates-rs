@@ -3350,7 +3350,9 @@ public struct ExifGps: Equatable, Hashable {
      */
     public var altitude: ExifRational?
     /**
-     * `GPSAltitudeRef`: 0 above sea level, 1 below, 2 above the ellipsoid, 3 below it.
+     * `GPSAltitudeRef`: 0 above sea level, 1 below it. From Exif 3.0, as
+     * `exif_version` says: 0 above the ellipsoid, 1 below it, 2 above sea level,
+     * 3 below it.
      */
     public var altitudeRef: UInt8?
     /**
@@ -3397,6 +3399,11 @@ public struct ExifGps: Equatable, Hashable {
      * `GPSTrackRef`: `T` or `M`.
      */
     public var trackRef: String?
+    /**
+     * `ExifVersion`, from the Exif IFD: four digits, such as `0232` or `0300`. It
+     * decides what `altitude_ref` means; absent reads as older than 0300.
+     */
+    public var exifVersion: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -3417,7 +3424,9 @@ public struct ExifGps: Equatable, Hashable {
          * `GPSAltitude`, a nonnegative magnitude in meters.
          */altitude: ExifRational? = nil, 
         /**
-         * `GPSAltitudeRef`: 0 above sea level, 1 below, 2 above the ellipsoid, 3 below it.
+         * `GPSAltitudeRef`: 0 above sea level, 1 below it. From Exif 3.0, as
+         * `exif_version` says: 0 above the ellipsoid, 1 below it, 2 above sea level,
+         * 3 below it.
          */altitudeRef: UInt8? = nil, 
         /**
          * `GPSMapDatum`.
@@ -3451,7 +3460,11 @@ public struct ExifGps: Equatable, Hashable {
          */track: ExifRational? = nil, 
         /**
          * `GPSTrackRef`: `T` or `M`.
-         */trackRef: String? = nil) {
+         */trackRef: String? = nil, 
+        /**
+         * `ExifVersion`, from the Exif IFD: four digits, such as `0232` or `0300`. It
+         * decides what `altitude_ref` means; absent reads as older than 0300.
+         */exifVersion: String? = nil) {
         self.latitude = latitude
         self.latitudeRef = latitudeRef
         self.longitude = longitude
@@ -3469,6 +3482,7 @@ public struct ExifGps: Equatable, Hashable {
         self.speedRef = speedRef
         self.track = track
         self.trackRef = trackRef
+        self.exifVersion = exifVersion
     }
 
     
@@ -3503,7 +3517,8 @@ public struct FfiConverterTypeExifGps: FfiConverterRustBuffer {
                 speed: FfiConverterOptionTypeExifRational.read(from: &buf), 
                 speedRef: FfiConverterOptionString.read(from: &buf), 
                 track: FfiConverterOptionTypeExifRational.read(from: &buf), 
-                trackRef: FfiConverterOptionString.read(from: &buf)
+                trackRef: FfiConverterOptionString.read(from: &buf), 
+                exifVersion: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -3525,6 +3540,7 @@ public struct FfiConverterTypeExifGps: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.speedRef, into: &buf)
         FfiConverterOptionTypeExifRational.write(value.track, into: &buf)
         FfiConverterOptionString.write(value.trackRef, into: &buf)
+        FfiConverterOptionString.write(value.exifVersion, into: &buf)
     }
 }
 
@@ -6044,7 +6060,7 @@ public struct XmpGps: Equatable, Hashable {
      */
     public var altitude: String?
     /**
-     * `exif:GPSAltitudeRef`: `0`, `1`, `2` or `3`.
+     * `exif:GPSAltitudeRef`: `0`, `1`, `2` or `3`, as in `ExifGps`.
      */
     public var altitudeRef: String?
     /**
@@ -6087,6 +6103,11 @@ public struct XmpGps: Equatable, Hashable {
      * `exif:GPSTrackRef`: `T` or `M`.
      */
     public var trackRef: String?
+    /**
+     * `exif:ExifVersion`: four digits. It decides what `altitude_ref` means, as in
+     * `ExifGps`.
+     */
+    public var exifVersion: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -6101,7 +6122,7 @@ public struct XmpGps: Equatable, Hashable {
          * `exif:GPSAltitude`: a rational or decimal, in meters.
          */altitude: String? = nil, 
         /**
-         * `exif:GPSAltitudeRef`: `0`, `1`, `2` or `3`.
+         * `exif:GPSAltitudeRef`: `0`, `1`, `2` or `3`, as in `ExifGps`.
          */altitudeRef: String? = nil, 
         /**
          * `exif:GPSMapDatum`.
@@ -6132,7 +6153,11 @@ public struct XmpGps: Equatable, Hashable {
          */track: String? = nil, 
         /**
          * `exif:GPSTrackRef`: `T` or `M`.
-         */trackRef: String? = nil) {
+         */trackRef: String? = nil, 
+        /**
+         * `exif:ExifVersion`: four digits. It decides what `altitude_ref` means, as in
+         * `ExifGps`.
+         */exifVersion: String? = nil) {
         self.latitude = latitude
         self.longitude = longitude
         self.altitude = altitude
@@ -6147,6 +6172,7 @@ public struct XmpGps: Equatable, Hashable {
         self.speedRef = speedRef
         self.track = track
         self.trackRef = trackRef
+        self.exifVersion = exifVersion
     }
 
     
@@ -6178,7 +6204,8 @@ public struct FfiConverterTypeXmpGps: FfiConverterRustBuffer {
                 speed: FfiConverterOptionString.read(from: &buf), 
                 speedRef: FfiConverterOptionString.read(from: &buf), 
                 track: FfiConverterOptionString.read(from: &buf), 
-                trackRef: FfiConverterOptionString.read(from: &buf)
+                trackRef: FfiConverterOptionString.read(from: &buf), 
+                exifVersion: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -6197,6 +6224,7 @@ public struct FfiConverterTypeXmpGps: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.speedRef, into: &buf)
         FfiConverterOptionString.write(value.track, into: &buf)
         FfiConverterOptionString.write(value.trackRef, into: &buf)
+        FfiConverterOptionString.write(value.exifVersion, into: &buf)
     }
 }
 
@@ -7021,7 +7049,8 @@ public func FfiConverterTypeDisplayDatum_lower(_ value: DisplayDatum) -> RustBuf
 public enum DropReason: Equatable, Hashable {
     
     /**
-     * An XMP property that does not read as its form.
+     * An XMP property that does not read as its form, or an `exif_version` that is
+     * not four digits.
      */
     case unreadable
     /**

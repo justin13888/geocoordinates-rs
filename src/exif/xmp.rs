@@ -52,6 +52,9 @@ pub struct XmpGps {
     pub track: Option<String>,
     /// `exif:GPSTrackRef`: `T` or `M`.
     pub track_ref: Option<String>,
+    /// `exif:ExifVersion`: four digits, as for
+    /// [`ExifGps::exif_version`](super::ExifGps::exif_version).
+    pub exif_version: Option<String>,
 }
 
 impl CaptureGeo {
@@ -138,6 +141,7 @@ impl CaptureGeo {
             longitude_ref: Some(longitude_ref),
             altitude: number(gps.altitude.as_deref(), "altitude"),
             altitude_ref: altitude_ref(gps.altitude_ref.as_deref()),
+            exif_version: gps.exif_version.as_deref(),
             map_datum: gps.map_datum.as_deref(),
             h_positioning_error: number(gps.h_positioning_error.as_deref(), "h_positioning_error"),
             dop: number(gps.dop.as_deref(), "dop"),

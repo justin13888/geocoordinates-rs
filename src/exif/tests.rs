@@ -184,6 +184,14 @@ pub(super) fn rejections() -> Vec<(&'static str, ExifGps)> {
             },
         ),
         (
+            "exif_version",
+            ExifGps {
+                altitude: Some(whole(1)),
+                exif_version: text("3.0"),
+                ..base()
+            },
+        ),
+        (
             "h_positioning_error",
             ExifGps {
                 h_positioning_error: Some(zero_denominator),
@@ -386,6 +394,7 @@ fn serde_round_trips_and_validates() {
     let gps = ExifGps {
         altitude: Some(U(1, 2)),
         altitude_ref: Some(1),
+        exif_version: text("0300"),
         ..base()
     };
     let json = serde_json::to_string(&gps).unwrap();

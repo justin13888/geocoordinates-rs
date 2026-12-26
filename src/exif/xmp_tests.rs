@@ -19,7 +19,7 @@ fn xmp_forms_match_the_ifd_path() {
         longitude: Some([whole(116), whole(24), U(1205, 100)]),
         longitude_ref: text("W"),
         altitude: Some(U(27704, 249)),
-        altitude_ref: Some(3),
+        altitude_ref: Some(1),
         map_datum: text("TOKYO"),
         h_positioning_error: Some(U(9, 2)),
         dop: Some(U(13054, 1000)),
@@ -31,12 +31,13 @@ fn xmp_forms_match_the_ifd_path() {
         speed_ref: text("N"),
         track: Some(U(719, 2)),
         track_ref: text("T"),
+        exif_version: text("0300"),
     };
     let xmp = XmpGps {
         latitude: text("39,46.1234S"),
         longitude: text("116,24,12.05W"),
         altitude: text("27704/249"),
-        altitude_ref: text("3"),
+        altitude_ref: text("1"),
         map_datum: text("TOKYO"),
         h_positioning_error: text("4.5"),
         dop: text("13054/1000"),
@@ -47,6 +48,7 @@ fn xmp_forms_match_the_ifd_path() {
         speed_ref: text("N"),
         track: text("719/2"),
         track_ref: text("T"),
+        exif_version: text("0300"),
     };
     let mut from_ifd = CaptureGeo::from_exif(&ifd).unwrap();
     let mut from_text = CaptureGeo::from_xmp(&xmp).unwrap();
@@ -129,6 +131,14 @@ pub(super) fn xmp_rejections() -> Vec<(&'static str, XmpGps)> {
             "altitude_ref",
             XmpGps {
                 altitude_ref: text("9"),
+                ..xmp_base()
+            },
+        ),
+        (
+            "exif_version",
+            XmpGps {
+                altitude: text("1"),
+                exif_version: text("3.0"),
                 ..xmp_base()
             },
         ),

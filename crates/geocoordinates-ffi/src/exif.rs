@@ -95,7 +95,9 @@ pub struct ExifGps {
     /// `GPSAltitude`, a nonnegative magnitude in meters.
     #[uniffi(default)]
     pub altitude: Option<ExifRational>,
-    /// `GPSAltitudeRef`: 0 above sea level, 1 below, 2 above the ellipsoid, 3 below it.
+    /// `GPSAltitudeRef`: 0 above sea level, 1 below it. From Exif 3.0, as
+    /// `exif_version` says: 0 above the ellipsoid, 1 below it, 2 above sea level,
+    /// 3 below it.
     #[uniffi(default)]
     pub altitude_ref: Option<u8>,
     /// `GPSMapDatum`.
@@ -131,6 +133,10 @@ pub struct ExifGps {
     /// `GPSTrackRef`: `T` or `M`.
     #[uniffi(default)]
     pub track_ref: Option<String>,
+    /// `ExifVersion`, from the Exif IFD: four digits, such as `0232` or `0300`. It
+    /// decides what `altitude_ref` means; absent reads as older than 0300.
+    #[uniffi(default)]
+    pub exif_version: Option<String>,
 }
 
 impl From<ExifGps> for gc::exif::ExifGps {
@@ -153,6 +159,7 @@ impl From<ExifGps> for gc::exif::ExifGps {
         out.speed_ref = gps.speed_ref;
         out.track = gps.track.map(Into::into);
         out.track_ref = gps.track_ref;
+        out.exif_version = gps.exif_version;
         out
     }
 }
@@ -170,7 +177,7 @@ pub struct XmpGps {
     /// `exif:GPSAltitude`: a rational or decimal, in meters.
     #[uniffi(default)]
     pub altitude: Option<String>,
-    /// `exif:GPSAltitudeRef`: `0`, `1`, `2` or `3`.
+    /// `exif:GPSAltitudeRef`: `0`, `1`, `2` or `3`, as in `ExifGps`.
     #[uniffi(default)]
     pub altitude_ref: Option<String>,
     /// `exif:GPSMapDatum`.
@@ -203,6 +210,10 @@ pub struct XmpGps {
     /// `exif:GPSTrackRef`: `T` or `M`.
     #[uniffi(default)]
     pub track_ref: Option<String>,
+    /// `exif:ExifVersion`: four digits. It decides what `altitude_ref` means, as in
+    /// `ExifGps`.
+    #[uniffi(default)]
+    pub exif_version: Option<String>,
 }
 
 impl From<XmpGps> for gc::exif::XmpGps {
@@ -222,6 +233,7 @@ impl From<XmpGps> for gc::exif::XmpGps {
         out.speed_ref = gps.speed_ref;
         out.track = gps.track;
         out.track_ref = gps.track_ref;
+        out.exif_version = gps.exif_version;
         out
     }
 }
@@ -423,7 +435,8 @@ impl From<gc::exif::AuxiliaryTag> for AuxiliaryTag {
 /// Why an auxiliary tag was left out — mirror of [`gc::exif::DropReason`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum DropReason {
-    /// An XMP property that does not read as its form.
+    /// An XMP property that does not read as its form, or an `exif_version` that is
+    /// not four digits.
     Unreadable,
     /// A rational with a zero denominator, such as an unset `0/0`.
     ZeroDenominator,
