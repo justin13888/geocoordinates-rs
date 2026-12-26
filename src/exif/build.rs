@@ -23,7 +23,9 @@ const KNOT_TO_MPS: f64 = LengthUnit::NauticalMile.meters_per_unit() / 3600.0;
 /// An auxiliary value / Ref pair: the value [`CaptureGeo`] leaves out when the pair
 /// is dropped. Each names the pair by its value tag, so `Altitude` covers both
 /// `GPSAltitude` and `GPSAltitudeRef`, and the [`DropReason`] says which half
-/// failed.
+/// failed. The exception is an `exif_version` that is not four digits, which is in
+/// neither half: it drops `Altitude` as [`DropReason::Unreadable`], as an unreadable
+/// XMP `GPSAltitude` does, and only the `fix.source.notes` entry tells the two apart.
 ///
 /// ```
 /// use geocoordinates::exif::{
