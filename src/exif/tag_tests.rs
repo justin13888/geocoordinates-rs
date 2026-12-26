@@ -7,25 +7,66 @@ use super::{CaptureGeo, ExifGps, ExifOptions, ExifRational, NullIslandPolicy, Xm
 use crate::fix::{AccuracyKind, DatumAmbiguity};
 use crate::{Crs, Error, Height, ParseErrorKind};
 
+/// An altitude of 5.5 m under `reference` and `version`, by the IFD and XMP paths.
+fn altitudes(reference: Option<u8>, version: Option<&str>) -> [crate::Result<CaptureGeo>; 2] {
+    let gps = ExifGps {
+        altitude: Some(U(11, 2)),
+        altitude_ref: reference,
+        exif_version: version.map(String::from),
+        ..base()
+    };
+    let xmp = XmpGps {
+        altitude: text("11/2"),
+        altitude_ref: reference.map(|code| code.to_string()),
+        exif_version: version.map(String::from),
+        ..xmp_base()
+    };
+    [CaptureGeo::from_exif(&gps), CaptureGeo::from_xmp(&xmp)]
+}
+
+/// Exif 3.0 (CIPA DC-008-2023, 4.6.7.1.6) gives the codes 0 and 1 to the ellipsoid
+/// and 2 and 3 to sea level; Exif 2.32 has 0 and 1 for sea level and reserves the rest.
 #[test]
-fn every_altitude_ref_maps_to_its_surface_and_sign() {
-    for (reference, height) in [
-        (None, Height::Orthometric(5.5)),
-        (Some(0), Height::Orthometric(5.5)),
-        (Some(1), Height::Orthometric(-5.5)),
-        (Some(2), Height::Ellipsoidal(5.5)),
-        (Some(3), Height::Ellipsoidal(-5.5)),
+fn every_altitude_ref_maps_to_its_surface_and_sign_in_its_exif_version() {
+    use Height::{Ellipsoidal, Orthometric};
+
+    let before = [None, Some(""), Some("\0\0\0\0"), Some("0232"), Some("0299")];
+    let since = [Some("0300"), Some("0300\0"), Some("0301"), Some("1000")];
+    for (reference, older, newer) in [
+        (None, Some(Orthometric(5.5)), Some(Ellipsoidal(5.5))),
+        (Some(0), Some(Orthometric(5.5)), Some(Ellipsoidal(5.5))),
+        (Some(1), Some(Orthometric(-5.5)), Some(Ellipsoidal(-5.5))),
+        (Some(2), None, Some(Orthometric(5.5))),
+        (Some(3), None, Some(Orthometric(-5.5))),
+        (Some(4), None, None),
     ] {
-        let gps = ExifGps {
-            altitude: Some(U(11, 2)),
-            altitude_ref: reference,
-            ..base()
-        };
-        assert_eq!(
-            CaptureGeo::from_exif(&gps).unwrap().fix.coord.height(),
-            Some(height),
-            "{reference:?}"
-        );
+        let older = before.map(|version| (version, older));
+        let newer = since.map(|version| (version, newer));
+        for (version, height) in older.into_iter().chain(newer) {
+            for result in altitudes(reference, version) {
+                match (result, height) {
+                    (Ok(capture), Some(_)) => {
+                        assert_eq!(
+                            capture.fix.coord.height(),
+                            height,
+                            "{reference:?} {version:?}"
+                        );
+                    }
+                    (
+                        Err(Error::InvalidValue {
+                            field: "altitude_ref",
+                            detail,
+                        }),
+                        None,
+                    ) => assert_eq!(
+                        detail.contains("exif_version"),
+                        before.contains(&version),
+                        "{detail}"
+                    ),
+                    (other, _) => panic!("{reference:?} {version:?}: {other:?}"),
+                }
+            }
+        }
     }
     let ref_alone = ExifGps {
         altitude_ref: Some(1),
@@ -33,6 +74,36 @@ fn every_altitude_ref_maps_to_its_surface_and_sign() {
     };
     let coord = CaptureGeo::from_exif(&ref_alone).unwrap().fix.coord;
     assert_eq!(coord.height(), None);
+}
+
+/// A version is read only to place an altitude, so an unreadable one costs nothing
+/// where there is no altitude and no Ref.
+#[test]
+fn an_unreadable_exif_version_fails_only_beside_an_altitude_or_its_ref() {
+    for version in ["3.0", "300", "03000", "+300", "v300"] {
+        for result in altitudes(None, Some(version)) {
+            assert!(
+                matches!(
+                    result,
+                    Err(Error::InvalidValue {
+                        field: "exif_version",
+                        ..
+                    })
+                ),
+                "{version}: {result:?}"
+            );
+        }
+        let version_alone = ExifGps {
+            exif_version: text(version),
+            ..base()
+        };
+        assert!(CaptureGeo::from_exif(&version_alone).is_ok(), "{version}");
+        let beside_a_ref = ExifGps {
+            altitude_ref: Some(0),
+            ..version_alone
+        };
+        assert_eq!(field_of(&beside_a_ref), "exif_version");
+    }
 }
 
 #[test]
@@ -103,17 +174,18 @@ fn a_tokyo_fix_with_an_orthometric_altitude_converts_to_wgs84() {
 }
 
 #[test]
-fn zero_altitude_below_the_ellipsoid_is_positive_zero() {
-    let gps = ExifGps {
-        altitude: Some(U(0, 1)),
-        altitude_ref: Some(3),
-        ..base()
-    };
-    let Some(Height::Ellipsoidal(meters)) = CaptureGeo::from_exif(&gps).unwrap().fix.coord.height()
-    else {
-        panic!("expected an ellipsoidal height");
-    };
-    assert!(meters.is_sign_positive());
+fn zero_altitude_below_either_surface_is_positive_zero() {
+    for (reference, version) in [(1, None), (1, text("0300")), (3, text("0300"))] {
+        let gps = ExifGps {
+            altitude: Some(U(0, 1)),
+            altitude_ref: Some(reference),
+            exif_version: version,
+            ..base()
+        };
+        let height = CaptureGeo::from_exif(&gps).unwrap().fix.coord.height();
+        let meters = height.unwrap().length().meters();
+        assert!(meters.is_sign_positive(), "{height:?}");
+    }
 }
 
 #[test]

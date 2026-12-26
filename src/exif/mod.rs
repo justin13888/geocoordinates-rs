@@ -156,7 +156,9 @@ pub struct ExifGps {
     pub longitude_ref: Option<String>,
     /// `GPSAltitude`, a nonnegative magnitude in meters.
     pub altitude: Option<ExifRational>,
-    /// `GPSAltitudeRef`: 0 above sea level, 1 below, 2 above the ellipsoid, 3 below it.
+    /// `GPSAltitudeRef`: 0 above sea level, 1 below it. From Exif 3.0, as
+    /// [`exif_version`](Self::exif_version) says: 0 above the ellipsoid, 1 below it,
+    /// 2 above sea level, 3 below it.
     pub altitude_ref: Option<u8>,
     /// `GPSMapDatum`.
     pub map_datum: Option<String>,
@@ -180,6 +182,10 @@ pub struct ExifGps {
     pub track: Option<ExifRational>,
     /// `GPSTrackRef`: `T` or `M`.
     pub track_ref: Option<String>,
+    /// `ExifVersion`, from the Exif IFD: four digits, such as `0232` or `0300`. It
+    /// decides what [`altitude_ref`](Self::altitude_ref) means; absent reads as
+    /// older than 0300.
+    pub exif_version: Option<String>,
 }
 
 /// Which north a bearing is measured from.
@@ -489,8 +495,9 @@ impl CaptureGeo {
     ///
     /// - **Position:** the hemisphere comes only from the Ref tag (`N`/`S`/`E`/`W`,
     ///   case-insensitive, trimmed).
-    /// - **Height:** `GPSAltitudeRef` 0 and 1 give [`Height::Orthometric`], 2 and 3
-    ///   give [`Height::Ellipsoidal`]; an absent Ref reads as 0, the Exif default.
+    /// - **Height:** `GPSAltitudeRef` 0 and 1 give [`Height::Orthometric`], and 2 and 3
+    ///   are unrecognised. With an `ExifVersion` of 0300 or later, 0 and 1 give
+    ///   [`Height::Ellipsoidal`], 2 and 3 [`Height::Orthometric`]. An absent Ref is 0.
     /// - **Datum:** `GPSMapDatum` spellings of WGS-84, Tokyo, GCJ-02 and BD-09 set the
     ///   CRS. Empty, absent or unknown means WGS-84 at lowered confidence with a note,
     ///   and inside China's bounding box also flags
@@ -515,7 +522,8 @@ impl CaptureGeo {
     ///   value, minutes or seconds of 60 or more, a time stamp's hour of 24 or more or
     ///   seconds of 60 (so a UTC leap second is rejected), a bearing outside `[0, 360)`
     ///   (so 360 is rejected), an absent or unrecognised latitude / longitude Ref, or
-    ///   an unrecognised other Ref, with or without the tag it qualifies. Under
+    ///   an unrecognised other Ref, with or without the tag it qualifies, or, beside
+    ///   an altitude or its Ref, an `exif_version` that is not four digits. Under
     ///   [`AuxiliaryTagPolicy::Drop`], only a latitude or longitude field.
     /// - [`Error::OutOfRange`]: the position is beyond ±90° / ±180°.
     ///
@@ -586,6 +594,7 @@ impl CaptureGeo {
             longitude_ref: gps.longitude_ref.as_deref(),
             altitude: single(gps.altitude, "altitude"),
             altitude_ref: Ok(gps.altitude_ref),
+            exif_version: gps.exif_version.as_deref(),
             map_datum: gps.map_datum.as_deref(),
             h_positioning_error: single(gps.h_positioning_error, "h_positioning_error"),
             dop: single(gps.dop, "dop"),

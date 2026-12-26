@@ -45,7 +45,7 @@ fn full_ifd() -> ExifGps {
             numerator: 25,
             denominator: 2,
         }),
-        altitude_ref: Some(3),
+        altitude_ref: Some(1),
         map_datum: text("TOKYO"),
         h_positioning_error: Some(whole(9)),
         dop: Some(whole(2)),
@@ -61,6 +61,7 @@ fn full_ifd() -> ExifGps {
         speed_ref: text("K"),
         track: Some(whole(180)),
         track_ref: text("T"),
+        exif_version: text("0300"),
     }
 }
 
@@ -69,7 +70,7 @@ fn full_xmp() -> XmpGps {
         latitude: text("35,30.0S"),
         longitude: text("139,45,0E"),
         altitude: text("25/2"),
-        altitude_ref: text("3"),
+        altitude_ref: text("1"),
         map_datum: text("TOKYO"),
         h_positioning_error: text("9"),
         dop: text("2"),
@@ -80,6 +81,7 @@ fn full_xmp() -> XmpGps {
         speed_ref: text("K"),
         track: text("180"),
         track_ref: text("T"),
+        exif_version: text("0300"),
     }
 }
 
@@ -137,6 +139,41 @@ fn parse_exif_carries_every_tag() {
 #[test]
 fn parse_xmp_carries_every_property() {
     assert_full(&parse_xmp(full_xmp()).unwrap());
+}
+
+#[test]
+fn the_altitude_ref_is_read_by_the_exif_version() {
+    let sea = |meters| Some(Height::Orthometric { meters });
+    let ellipsoid = |meters| Some(Height::Ellipsoidal { meters });
+    for (code, older, newer) in [
+        (None, sea(12.5), ellipsoid(12.5)),
+        (Some(0), sea(12.5), ellipsoid(12.5)),
+        (Some(1), sea(-12.5), ellipsoid(-12.5)),
+        (Some(2), None, sea(12.5)),
+        (Some(3), None, sea(-12.5)),
+    ] {
+        for (version, height) in [(None, older), (text("0232"), older), (text("0300"), newer)] {
+            let ifd = ExifGps {
+                altitude_ref: code,
+                exif_version: version.clone(),
+                ..full_ifd()
+            };
+            let xmp = XmpGps {
+                altitude_ref: code.map(|code| code.to_string()),
+                exif_version: version,
+                ..full_xmp()
+            };
+            for result in [parse_exif(ifd), parse_xmp(xmp)] {
+                match (result, height) {
+                    (Ok(capture), Some(_)) => assert_eq!(capture.fix.coord.height, height),
+                    (Err(GeoError::InvalidValue { field, .. }), None) => {
+                        assert_eq!(field, "altitude_ref");
+                    }
+                    (other, _) => panic!("{code:?}: {other:?}"),
+                }
+            }
+        }
+    }
 }
 
 #[test]

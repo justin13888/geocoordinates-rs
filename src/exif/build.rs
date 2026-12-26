@@ -103,7 +103,7 @@ impl AuxiliaryTag {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum DropReason {
     /// An XMP property that does not read as its form: not a number, a rational or a
-    /// time stamp.
+    /// time stamp. Also an `exif_version` that is not four digits, from either path.
     Unreadable,
     /// A rational with a zero denominator, such as the `0/0` some devices write for
     /// an unset tag.
@@ -200,6 +200,7 @@ pub(super) struct Tags<'a> {
     pub longitude_ref: Option<&'a str>,
     pub altitude: TagValue<f64>,
     pub altitude_ref: TagValue<u8>,
+    pub exif_version: Option<&'a str>,
     pub map_datum: Option<&'a str>,
     pub h_positioning_error: TagValue<f64>,
     pub dop: TagValue<f64>,
@@ -258,8 +259,9 @@ impl Tags<'_> {
             dropped: Vec::new(),
         };
         let altitude_ref = self.altitude_ref;
+        let exif_version = self.exif_version;
         let with_height = self.altitude.and_then(|meters| {
-            Ok(height(meters, altitude_ref?)?
+            Ok(height(meters, altitude_ref?, exif_version)?
                 .map(|height| coord.with_height(height))
                 .transpose()?)
         });
@@ -425,23 +427,54 @@ fn crs_for_datum(name: &str) -> Option<Crs> {
     }
 }
 
-/// The height a `GPSAltitude` magnitude and `GPSAltitudeRef` describe; the Ref is
-/// checked with or without a magnitude. Subtracting from zero keeps a zero magnitude
-/// below the surface from reading as `-0.0`.
-fn height(meters: Option<f64>, reference: Option<u8>) -> Result<Option<Height>> {
-    let surface: fn(f64) -> Height = match reference.unwrap_or(0) {
-        0 => Height::Orthometric,
-        1 => |m| Height::Orthometric(0.0 - m),
-        2 => Height::Ellipsoidal,
-        3 => |m| Height::Ellipsoidal(0.0 - m),
-        other => {
-            return Err(Error::InvalidValue {
+/// The height a `GPSAltitude` magnitude and `GPSAltitudeRef` describe in a file of
+/// `version`; the Ref is checked with or without a magnitude, and the version only
+/// where there is either to read. Subtracting from zero keeps a zero magnitude below
+/// the surface from reading as `-0.0`.
+fn height(meters: Option<f64>, reference: Option<u8>, version: Option<&str>) -> TagValue<Height> {
+    if meters.is_none() && reference.is_none() {
+        return Ok(None);
+    }
+    // Exif 3.0 (CIPA DC-008-2023, 4.6.7.1.6) moved 0 and 1 from sea level to the
+    // ellipsoid, and gave sea level the codes 2 and 3, reserved until then.
+    let exif_3 = is_exif_3(version)?;
+    let surface: fn(f64) -> Height = match (reference.unwrap_or(0), exif_3) {
+        (0, false) | (2, true) => Height::Orthometric,
+        (1, false) | (3, true) => |m| Height::Orthometric(0.0 - m),
+        (0, true) => Height::Ellipsoidal,
+        (1, true) => |m| Height::Ellipsoidal(0.0 - m),
+        (other, _) => {
+            let allowed = if exif_3 {
+                "0, 1, 2 or 3"
+            } else {
+                "0 or 1 unless exif_version is 0300 or later"
+            };
+            return Err(Invalid::from(Error::InvalidValue {
                 field: "altitude_ref",
-                detail: format!("must be 0, 1, 2 or 3, got {other}"),
-            });
+                detail: format!("must be {allowed}, got {other}"),
+            }));
         }
     };
     Ok(meters.map(surface))
+}
+
+/// Whether an `ExifVersion` is 0300 or later; an absent or blank one is not. One that
+/// is not four digits is an error, as guessing would silently pick a surface.
+fn is_exif_3(version: Option<&str>) -> Result<bool, Invalid> {
+    let Some(version) = present(version) else {
+        return Ok(false);
+    };
+    fixed_digits(version, 4)
+        .map(|number| number >= 300)
+        .ok_or_else(|| {
+            Invalid::new(
+                DropReason::Unreadable,
+                Error::InvalidValue {
+                    field: "exif_version",
+                    detail: format!("must be four digits, got {version:?}"),
+                },
+            )
+        })
 }
 
 fn speed_factor(unit: &str) -> Result<f64> {
