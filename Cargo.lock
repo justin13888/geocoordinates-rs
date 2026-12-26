@@ -345,7 +345,7 @@ dependencies = [
 
 [[package]]
 name = "geocoordinates"
-version = "0.15.1"
+version = "0.16.0"
 dependencies = [
  "approx 0.5.1",
  "geojson",
@@ -364,7 +364,7 @@ dependencies = [
 
 [[package]]
 name = "geocoordinates-ffi"
-version = "0.15.1"
+version = "0.16.0"
 dependencies = [
  "geocoordinates",
  "thiserror 2.0.18",
