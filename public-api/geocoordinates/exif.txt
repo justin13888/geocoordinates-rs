@@ -227,6 +227,7 @@ pub geocoordinates::exif::ExifGps::altitude: core::option::Option<geocoordinates
 pub geocoordinates::exif::ExifGps::altitude_ref: core::option::Option<u8>
 pub geocoordinates::exif::ExifGps::date_stamp: core::option::Option<alloc::string::String>
 pub geocoordinates::exif::ExifGps::dop: core::option::Option<geocoordinates::exif::ExifRational>
+pub geocoordinates::exif::ExifGps::exif_version: core::option::Option<alloc::string::String>
 pub geocoordinates::exif::ExifGps::h_positioning_error: core::option::Option<geocoordinates::exif::ExifRational>
 pub geocoordinates::exif::ExifGps::img_direction: core::option::Option<geocoordinates::exif::ExifRational>
 pub geocoordinates::exif::ExifGps::img_direction_ref: core::option::Option<alloc::string::String>
@@ -320,6 +321,7 @@ impl core::panic::unwind_safe::UnwindSafe for geocoordinates::exif::NorthBearing
 pub geocoordinates::exif::XmpGps::altitude: core::option::Option<alloc::string::String>
 pub geocoordinates::exif::XmpGps::altitude_ref: core::option::Option<alloc::string::String>
 pub geocoordinates::exif::XmpGps::dop: core::option::Option<alloc::string::String>
+pub geocoordinates::exif::XmpGps::exif_version: core::option::Option<alloc::string::String>
 pub geocoordinates::exif::XmpGps::h_positioning_error: core::option::Option<alloc::string::String>
 pub geocoordinates::exif::XmpGps::img_direction: core::option::Option<alloc::string::String>
 pub geocoordinates::exif::XmpGps::img_direction_ref: core::option::Option<alloc::string::String>
