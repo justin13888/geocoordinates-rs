@@ -33,10 +33,10 @@ workspace version. After changing the workspace version by hand, run
 
 **The release PR.** Each time release-plz creates or updates the release PR, the
 `release-plz-pr` job stamps the npm manifest with the bumped version on the release
-branch (`mise run version-sync`, committed as `github-actions[bot]`), then dispatches
-`ci.yml`, `ffi.yml`, and the four binding workflows as dry runs at the branch head. A
-dispatch is needed because the release PR is pushed with the default `GITHUB_TOKEN`,
-whose `pull_request` runs stop at `action_required`. So the bumped version is built,
+branch (`mise run version-sync`, committed as `github-actions[bot]`). A GitHub App opens
+the release PR and pushes to it (the `RELEASE_APP_CLIENT_ID` variable and the
+`RELEASE_APP_PRIVATE_KEY` secret), so `ci.yml`, `ffi.yml`, and the four binding
+workflows, as dry runs, start on it by themselves. So the bumped version is built,
 tested, and packaged for every registry before the release PR merges. The release PR
 header carries no semver-checks verdict (`semver_check = false` in `release-plz.toml`):
 release-plz measures the API against the version it has already chosen, so a breaking

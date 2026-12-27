@@ -69,15 +69,23 @@ jobs:
   # Maintain the release PR (version bump + CHANGELOG) as commits land on master.
   release-plz-pr:
     name: Release-plz PR
+    if: vars.RELEASE_APP_CLIENT_ID != ''
     runs-on: ubuntu-latest
     permissions:
-      contents: write # push to the release PR branch (release-plz, and the npm version stamp)
-      pull-requests: write # create/update the release PR
-      actions: write # dispatch CI, FFI, and the binding dry runs on the release PR branch
+      contents: read
     concurrency:
       group: release-plz-${{ github.ref }}
       cancel-in-progress: false
     steps:
+      # The release app opens the pull request: one opened with GITHUB_TOKEN would not start CI.
+      - name: Get a token for the release app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -92,7 +100,7 @@ jobs:
         with:
           command: release-pr
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
       # The steps below run whenever this run created or updated the release PR.
       # Despite its name, the action's `prs_created` output is `true` in both
       # cases: it is set from `prs`, the list of release PRs release-plz opened or
@@ -114,18 +122,17 @@ jobs:
       # release-plz bumps only Cargo.toml's workspace version. Stamp the npm
       # manifest from it on the release branch (`mise run version-sync`), so CI's
       # `version-check` passes there and the release ships one version. The push
-      # uses the default token, so it starts no workflow of its own; the dispatch
-      # below runs everything at the new head.
+      # uses the app's token, so CI, FFI and the four binding dry runs start at the
+      # new head.
       #
       # mise-action installs the hk git hooks (`hk install --mise`), so a plain
       # commit and push here would run commit-msg and the full pre-push gate set
-      # inside this job, and a failure would skip the dispatch below. The
-      # dispatched CI runs those gates; `HK=0` and `--no-verify` keep them out of
-      # this step.
+      # inside this job. CI runs those gates; `HK=0` and `--no-verify` keep them
+      # out of this step.
       - name: Stamp binding versions on the release PR branch
         if: ${{ steps.release-pr.outputs.branch }}
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           BRANCH: ${{ steps.release-pr.outputs.branch }}
           HK: "0"
         run: |
@@ -142,30 +149,3 @@ jobs:
               commit --quiet --no-verify --all -m "chore(release): stamp the npm manifest with the workspace version"
           git push --quiet --no-verify "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
           echo "pushed $(git rev-parse HEAD) to $BRANCH"
-      # Run CI, FFI, and the four binding release dry runs on the release PR's head.
-      #
-      # The release PR is opened and pushed with the default GITHUB_TOKEN, so the
-      # `pull_request` runs it triggers are held at `action_required` (actor
-      # github-actions[bot]) and never execute a job. Dispatching is the same
-      # documented exception the release job relies on: it runs at once, needs no PAT,
-      # and its check runs land on the branch head, so they show on the PR. The
-      # release workflows dispatched without `publish=true` are dry runs that build
-      # and package the bumped version (see .github/actions/release-plan), so the
-      # packaging is exercised before the release PR merges, not first after it.
-      - name: Dispatch CI, FFI, and binding dry runs on the release PR branch
-        if: ${{ steps.release-pr.outputs.branch }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BRANCH: ${{ steps.release-pr.outputs.branch }}
-        run: |
-          set -uo pipefail
-          echo "Dispatching on $BRANCH"
-          rc=0
-          for wf in ci.yml ffi.yml release-jvm.yml release-python.yml release-web.yml release-swift.yml; do
-            if gh workflow run "$wf" --ref "$BRANCH"; then
-              echo "dispatched $wf"
-            else
-              echo "::warning::failed to dispatch $wf"; rc=1
-            fi
-          done
-          exit $rc
